@@ -1,0 +1,244 @@
+import Dexie, { type Table } from 'dexie'
+import { INITIAL_30_DAYS } from '../data/chronologicalPlan'
+
+export type ReaderTheme = 'light' | 'sepia' | 'charcoal' | 'oled'
+export type ReaderFontFamily = 'serif' | 'sans'
+export type BookFormat = 'md' | 'pdf'
+export type BookCategory = 'bible' | 'book'
+
+/** Un día del plan bíblico. `id` es el día del plan (1-365). */
+export interface BiblePlanDay {
+  id: number
+  dateLabel: string
+  passages: string[]
+  completed: boolean
+  notes: string
+}
+
+/** Entrada del índice de capítulos de un libro Markdown (# / ##). */
+export interface BookChapter {
+  title: string
+  level: 1 | 2
+  /** Página virtual (1-based) donde aparece el encabezado. */
+  page: number
+}
+
+/**
+ * Libro importado por el usuario.
+ * - format 'md':  `content` es el texto Markdown y `totalUnits` son páginas virtuales
+ *   (total de palabras / 275). `chapters` es el índice extraído de los encabezados.
+ * - format 'pdf': `content` es el Blob del PDF y `totalUnits` son las páginas reales.
+ */
+export interface BookRecord {
+  id?: number
+  title: string
+  author: string
+  format: BookFormat
+  content: string | Blob
+  totalUnits: number
+  currentUnit: number
+  /** Índice de capítulos (solo Markdown); ausente en libros importados antes de esta versión. */
+  chapters?: BookChapter[]
+  /** Posición exacta de scroll dentro de `currentUnit` (0-1), para reanudar donde ibas. */
+  scrollRatio?: number
+  /** Fecha objetivo en formato ISO (yyyy-mm-dd) o null si no hay meta. */
+  targetDate: string | null
+  category: BookCategory
+  createdAt: number
+  /** Cuándo se terminó el libro (timestamp), si ya se leyó hasta el final. */
+  completedAt?: number | null
+}
+
+export type HighlightColor = 'amber' | 'sage' | 'sky' | 'rose'
+
+/**
+ * Resaltado de versículos en una Biblia estructurada.
+ * `bookId` es el libro canónico (1 = Génesis … 66 = Apocalipsis), NO el id de la
+ * edición: así el resaltado se sigue viendo al comparar/cambiar de traducción.
+ * `versionId`/`versionShortName` guardan de qué versión salió el resaltado.
+ */
+export interface BibleHighlight {
+  id?: number
+  bookId: number
+  bookName: string
+  chapter: number
+  /** Versículos resaltados, ordenados ascendentemente. */
+  verses: number[]
+  /** Ej. "Génesis 1:1–3" */
+  referenceLabel: string
+  /** Snapshot del texto de los versículos al momento de resaltar. */
+  text: string
+  versionId: string
+  versionShortName: string
+  color: HighlightColor
+  createdAt: number
+}
+
+/** Edición bíblica estructurada importada (JSON tipo YouVersion). */
+export interface BibleTextRecord {
+  id?: number
+  /** Código estable de la versión, ej. "RVR1960". */
+  versionId: string
+  shortName: string
+  name: string
+  /** Índice ligero de libros/capítulos (los versículos viven en bibleChapters). */
+  booksIndex: Array<{ bookId: number; bookName: string; chapters: number }>
+  createdAt: number
+}
+
+/** Un capítulo completo de una versión estructurada (versículos por índice+1). */
+export interface BibleChapterRecord {
+  /** `${textId}:${bookId}:${chapter}` */
+  id: string
+  textId: number
+  bookId: number
+  bookName: string
+  chapter: number
+  verses: string[]
+}
+
+/**
+ * Cobertura de lectura por capítulo de una Biblia estructurada.
+ * `id` = `${textId}:${bookId}:${chapter}`; `versesRead` ordenados.
+ */
+export interface BibleReadProgressRecord {
+  id: string
+  textId: number
+  bookId: number
+  chapter: number
+  versesRead: number[]
+  updatedAt: number
+}
+
+/**
+ * Avance diario de un libro personal.
+ * `id` = `${bookId}:${YYYY-MM-DD}` (fecha local). `unitsRead` =
+ * maxUnit − baseUnit (posición al empezar el día).
+ */
+export interface BookDailyLogRecord {
+  id: string
+  bookId: number
+  date: string
+  baseUnit: number
+  maxUnit: number
+  unitsRead: number
+  /** Días de meta acreditados hoy (1 = meta de hoy cumplida). */
+  creditedDays: number
+  updatedAt: number
+}
+
+/** Ajustes de lectura (fila única, id = 1). */
+export interface HakhamSettings {
+  id: number
+  theme: ReaderTheme
+  fontSize: number
+  lineHeight: number
+  fontFamily: ReaderFontFamily
+  /** Atenuación cálida, de 0 a 60. */
+  warmDimmer: number
+  /** Meta anual de libros terminados (opcional: filas antiguas no lo tienen). */
+  annualBookGoal?: number
+  /** Versión estructurada activa (id en bibleTexts), si el usuario eligió una. */
+  activeBibleTextId?: number | null
+  /** Último día de apertura de la app (local YYYY-MM-DD). */
+  lastActiveDate?: string | null
+  /** Último día con lectura bíblica completada (local YYYY-MM-DD). */
+  lastBibleReadDate?: string | null
+  /** Notificaciones locales del navegador activadas por el usuario. */
+  remindersEnabled?: boolean
+  /** Día en que se descartó la alerta de inactividad (local YYYY-MM-DD). */
+  lastReminderDismissedDate?: string | null
+  /** Día en que se envió la última notificación de inactividad. */
+  lastNotificationSentDate?: string | null
+  /** Día marcado manualmente como no completado (bloqueo anti-rebote del auto-marcado). */
+  manualHoldDayId?: number | null
+  manualHoldAt?: number | null
+  /** Último libro abierto en el lector (para "Continuar lectura" en Hoy). */
+  lastOpenedBookId?: number | null
+  lastOpenedAt?: number | null
+}
+
+export const DEFAULT_SETTINGS: HakhamSettings = {
+  id: 1,
+  theme: 'sepia',
+  fontSize: 18,
+  lineHeight: 1.7,
+  fontFamily: 'serif',
+  warmDimmer: 15,
+  annualBookGoal: 12,
+  remindersEnabled: false,
+}
+
+export class HakhamDB extends Dexie {
+  biblePlan!: Table<BiblePlanDay, number>
+  books!: Table<BookRecord, number>
+  settings!: Table<HakhamSettings, number>
+  bibleHighlights!: Table<BibleHighlight, number>
+  bibleTexts!: Table<BibleTextRecord, number>
+  bibleChapters!: Table<BibleChapterRecord, string>
+  bibleReadProgress!: Table<BibleReadProgressRecord, string>
+  bookDailyLogs!: Table<BookDailyLogRecord, string>
+
+  constructor() {
+    super('hakham-db')
+    // v1: esquema inicial. v2: mismos índices; solo añade campos no indexados
+    // (`chapters`, `scrollRatio`) a los libros, sin migración de datos.
+    // v3: tablas nuevas (resaltados + Biblias estructuradas); las anteriores
+    // quedan intactas, Dexie solo añade las nuevas (sin borrar datos).
+    this.version(1).stores({
+      biblePlan: 'id, completed',
+      books: '++id, category, createdAt',
+      settings: 'id',
+    })
+    this.version(2).stores({
+      biblePlan: 'id, completed',
+      books: '++id, category, createdAt',
+      settings: 'id',
+    })
+    this.version(3).stores({
+      biblePlan: 'id, completed',
+      books: '++id, category, createdAt',
+      settings: 'id',
+      bibleHighlights: '++id, [bookId+chapter], color, createdAt, versionId',
+      bibleTexts: '++id, &versionId',
+      bibleChapters: 'id, textId, [textId+bookId+chapter], bookId',
+    })
+    // v4: seguimiento de lectura (auto-completado bíblico + avance diario de
+    // libros). Solo añade tablas; los datos de v3 quedan intactos.
+    this.version(4).stores({
+      biblePlan: 'id, completed',
+      books: '++id, category, createdAt',
+      settings: 'id',
+      bibleHighlights: '++id, [bookId+chapter], color, createdAt, versionId',
+      bibleTexts: '++id, &versionId',
+      bibleChapters: 'id, textId, [textId+bookId+chapter], bookId',
+      bibleReadProgress: 'id, textId, [textId+bookId+chapter], bookId, updatedAt',
+      bookDailyLogs: 'id, bookId, date, [bookId+date]',
+    })
+  }
+}
+
+export const hakhamDB = new HakhamDB()
+
+/**
+ * Siembra inicial (idempotente):
+ * - crea los ajustes por defecto si no existen;
+ * - carga los primeros 30 días del plan cronológico si la tabla está vacía.
+ * El plan completo de 365 días se importa desde BibliaView (JSON).
+ */
+export async function ensureSeeded(): Promise<void> {
+  const settingsCount = await hakhamDB.settings.count()
+  if (settingsCount === 0) {
+    await hakhamDB.settings.put({ ...DEFAULT_SETTINGS })
+  }
+  const planCount = await hakhamDB.biblePlan.count()
+  if (planCount === 0) {
+    await hakhamDB.biblePlan.bulkPut(INITIAL_30_DAYS)
+  }
+}
+
+/** Actualiza los ajustes de lectura creando la fila si faltara. */
+export async function updateSettings(patch: Partial<HakhamSettings>): Promise<void> {
+  const current = (await hakhamDB.settings.get(1)) ?? DEFAULT_SETTINGS
+  await hakhamDB.settings.put({ ...current, ...patch, id: 1 })
+}

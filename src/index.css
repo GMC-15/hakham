@@ -1,0 +1,126 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  background-color: #1c1917;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior-y: none;
+}
+
+/* Áreas seguras de iOS (notch / barra de inicio). Requiere viewport-fit=cover. */
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.pl-safe {
+  padding-left: env(safe-area-inset-left);
+}
+
+.pr-safe {
+  padding-right: env(safe-area-inset-right);
+}
+
+/* Contenido Markdown renderizado con `marked` dentro del lector. */
+.reader-content {
+  overflow-wrap: break-word;
+}
+
+.reader-content p {
+  margin-bottom: 1em;
+}
+
+.reader-content h1,
+.reader-content h2,
+.reader-content h3,
+.reader-content h4 {
+  font-family: Georgia, 'Times New Roman', serif;
+  line-height: 1.25;
+  margin: 1.2em 0 0.5em;
+}
+
+.reader-content h1 {
+  font-size: 1.6em;
+}
+
+.reader-content h2 {
+  font-size: 1.35em;
+}
+
+.reader-content h3 {
+  font-size: 1.15em;
+}
+
+.reader-content ul,
+.reader-content ol {
+  margin: 0 0 1em 1.4em;
+}
+
+.reader-content ul {
+  list-style: disc;
+}
+
+.reader-content ol {
+  list-style: decimal;
+}
+
+.reader-content li {
+  margin-bottom: 0.35em;
+}
+
+.reader-content blockquote {
+  border-left: 3px solid #d97706;
+  padding-left: 1em;
+  margin: 0 0 1em;
+  font-style: italic;
+  opacity: 0.85;
+}
+
+.reader-content a {
+  color: #b45309;
+  text-decoration: underline;
+}
+
+.reader-content code {
+  font-size: 0.9em;
+  background: rgba(120, 113, 108, 0.18);
+  border-radius: 0.3em;
+  padding: 0.1em 0.3em;
+}
+
+.reader-content pre {
+  background: rgba(28, 25, 23, 0.9);
+  color: #e7e5e4;
+  border-radius: 0.75em;
+  padding: 1em;
+  overflow-x: auto;
+  margin-bottom: 1em;
+}
+
+.reader-content pre code {
+  background: transparent;
+  padding: 0;
+}
+
+.reader-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.75em;
+}
+
+.reader-content hr {
+  border: none;
+  border-top: 1px solid rgba(120, 113, 108, 0.35);
+  margin: 1.5em 0;
+}
