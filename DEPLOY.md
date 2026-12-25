@@ -49,6 +49,40 @@ Hakham es una SPA + PWA: se compila con Vite a `dist/` y se sirve por HTTPS
 4. Instálala: Android/Chrome → «Instalar app»; iPhone/Safari → **Compartir →
    Añadir a pantalla de inicio** (es el aviso que la propia app muestra en iOS).
 
+## Variables de entorno (opcionales)
+
+Son variables de **build-time** de Vite: quedan incrustadas en el bundle al
+compilar, así que cambiarlas requiere un nuevo despliegue. Sin ellas, la app
+funciona igual (modo usuario por defecto; catálogo con las versiones incluidas
+y bible.helloao.org).
+
+| Variable | Para qué | Ejemplo |
+| --- | --- | --- |
+| `VITE_ADMIN_PIN_HASH` | SHA-256 en hex del PIN que protege el modo administrador (nunca el PIN en texto plano). Si no está definida (desarrollo local), el admin se activa tras un aviso, sin contraseña. | `VITE_ADMIN_PIN_HASH=ab12…` (64 hex) |
+| `VITE_BIBLE_CATALOG_URL` | URL de tu propio `catalog.json` (array o `{ "translations": [...] }`) con entradas `{id, name, shortName, language, licenseInfo, format: "structured-json", url}`. Acepta JSON tipo YouVersion o el formato compacto `.json.gz` de la app. | `https://tu-cdn.com/catalog.json` |
+
+Generar el hash del PIN:
+
+```powershell
+# PowerShell
+$b = [Text.Encoding]::UTF8.GetBytes('TU_PIN')
+[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($b)).ToLower()
+```
+
+```bash
+# Node
+node -e "console.log(require('crypto').createHash('sha256').update('TU_PIN').digest('hex'))"
+```
+
+Copia `.env.example` a `.env` en local para probarlas (`.env*` está en
+`.gitignore`, salvo `.env.example`). En Netlify/Vercel defínelas en
+*Settings → Environment Variables* del proyecto.
+
+> Nota de seguridad: al ser una PWA 100 % local sin backend, el PIN solo
+> controla qué controles de administración se muestran en el dispositivo; no
+> sustituye la seguridad de un servidor. El estado admin vive solo en
+> `sessionStorage` (se cierra al terminar la sesión del navegador).
+
 ## Notas
 
 - `vite.config.ts` usa `base: '/'`, `start_url/scope: '/'` y

@@ -6,6 +6,7 @@ import {
   Download,
   FileUp,
   Flame,
+  Lock,
   Minus,
   Plus,
   ShieldCheck,
@@ -27,6 +28,11 @@ import {
 } from '../lib/backup'
 import { daysBetweenLocalISO, todayLocalISO } from '../lib/dates'
 import { trySendInactivityNotification } from '../lib/notify'
+import {
+  isAdminPinConfigured,
+  useRoleMode,
+  verifyAdminPin,
+} from '../utils/roleMode'
 
 const THEME_LABELS: Record<string, string> = {
   light: 'Blanco',
@@ -53,6 +59,13 @@ export function ProgressView() {
   const [backupBusy, setBackupBusy] = useState(false)
   const [pendingBackup, setPendingBackup] = useState<HakhamBackup | null>(null)
   const [reminderStatus, setReminderStatus] = useState<string | null>(null)
+  const { isAdmin, setRole } = useRoleMode()
+  const [showPinEntry, setShowPinEntry] = useState(false)
+  const [pinValue, setPinValue] = useState('')
+  const [pinError, setPinError] = useState<string | null>(null)
+  const versionTapCount = useRef(0)
+  const lastVersionTapAt = useRef(0)
+  const pinConfigured = isAdminPinConfigured()
   const backupFileRef = useRef<HTMLInputElement>(null)
 
   if (!plan || !books) {
@@ -64,7 +77,9 @@ export function ProgressView() {
   const total = plan.length
   const annualPercent = (completed.length / 365) * 100
   const seededPercent = total > 0 ? Math.round((completed.length / total) * 100) : 0
-  const finishedBooks = books.filter(
+  // La meta anual cuenta SOLO libros personales; las Biblias nunca suman aquí.
+  const personalBooks = books.filter((b) => b.category === 'book')
+  const finishedBooks = personalBooks.filter(
     (b) => b.completedAt != null || b.currentUnit >= b.totalUnits,
   )
   const todayLogByBook = new Map(
@@ -98,7 +113,7 @@ export function ProgressView() {
       Icon: BookOpen,
       label: 'Libros · meta anual',
       value: `${finishedBooks.length}/${annualGoal}`,
-      hint: `${goalPercent} % de la meta · ${books.length} en biblioteca`,
+      hint: `${goalPercent} % de la meta · ${personalBooks.length} en biblioteca`,
     },
     {
       Icon: Target,
@@ -111,6 +126,45 @@ export function ProgressView() {
   const changeAnnualGoal = (next: number) => {
     const clamped = Math.min(99, Math.max(1, next))
     void updateSettings({ annualBookGoal: clamped })
+  }
+
+  // Acceso discreto al modo administrador: 5 toques en el texto de versión o el botón.
+  const startAdminActivation = () => {
+    setShowPinEntry(true)
+    setPinError(null)
+    setPinValue('')
+  }
+
+  const handleVersionTap = () => {
+    const now = Date.now()
+    if (now - lastVersionTapAt.current > 1500) versionTapCount.current = 0
+    lastVersionTapAt.current = now
+    versionTapCount.current += 1
+    if (versionTapCount.current >= 5) {
+      versionTapCount.current = 0
+      if (!isAdmin) startAdminActivation()
+    }
+  }
+
+  const handleActivateAdmin = async () => {
+    setPinError(null)
+    if (!pinConfigured) {
+      setRole('admin')
+      setShowPinEntry(false)
+      return
+    }
+    if (!pinValue) {
+      setPinError('Escribe el PIN de administrador.')
+      return
+    }
+    const ok = await verifyAdminPin(pinValue).catch(() => false)
+    if (ok) {
+      setRole('admin')
+      setShowPinEntry(false)
+      setPinValue('')
+    } else {
+      setPinError('PIN incorrecto.')
+    }
   }
 
   const remindersEnabled = effectiveSettings.remindersEnabled === true
@@ -321,7 +375,7 @@ export function ProgressView() {
         </div>
         <p className="mt-1.5 text-xs text-stone-400">
           {finishedBooks.length} terminado{finishedBooks.length === 1 ? '' : 's'} de {annualGoal}{' '}
-          este año ({goalPercent} %)
+          este año ({goalPercent} %) · Las Biblias no cuentan para la meta anual.
         </p>
 
         {books.length === 0 ? (
@@ -494,6 +548,113 @@ export function ProgressView() {
           las notificaciones con la app totalmente cerrada pueden no entregarse en iOS/Android,
           porque el sistema limita las PWA en segundo plano.
         </p>
+      </section>
+
+      {/* Acerca de / Ajustes + acceso discreto al modo administrador */}
+      <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
+        <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-stone-900">
+          <ShieldCheck className="h-5 w-5 text-amber-700" />
+          Acerca de / Ajustes
+        </h2>
+
+        <div className="mt-3 flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={handleVersionTap}
+            className="font-serif text-lg font-semibold text-stone-900 active:opacity-60"
+            aria-label="Hakham versión 1.0"
+          >
+            Hakham v1.0
+          </button>
+          <span className="text-right text-[11px] leading-snug text-stone-400">
+            Toca 5 veces la versión
+            <br />
+            para el modo administrador
+          </span>
+        </div>
+
+        <p className="mt-2 text-[11px] leading-relaxed text-stone-400">
+          Nota: Hakham es una PWA 100 % local y sin backend; el modo administrador solo controla
+          qué controles se muestran en este dispositivo y no sustituye la seguridad de un
+          servidor.
+        </p>
+
+        {!isAdmin ? (
+          showPinEntry ? (
+            <div className="mt-3 space-y-2.5 rounded-2xl border border-stone-200 bg-stone-50 p-4">
+              {!pinConfigured && (
+                <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm leading-relaxed text-amber-900">
+                  Sin PIN configurado en `.env` (`VITE_ADMIN_PIN_HASH`): puedes activar el modo
+                  administrador sin contraseña. Esto es solo para desarrollo local.
+                </p>
+              )}
+              <div>
+                <label
+                  htmlFor="admin-pin"
+                  className="text-xs font-semibold tracking-wide text-stone-500 uppercase"
+                >
+                  PIN de administrador
+                </label>
+                <input
+                  id="admin-pin"
+                  type="password"
+                  autoComplete="off"
+                  value={pinValue}
+                  onChange={(e) => setPinValue(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') void handleActivateAdmin()
+                  }}
+                  placeholder={pinConfigured ? '••••' : 'Sin PIN configurado'}
+                  className="mt-1.5 min-h-12 w-full rounded-xl border border-stone-200 bg-white px-3.5 text-base text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 focus:outline-none"
+                />
+              </div>
+              {pinError && <p className="text-sm text-red-600">{pinError}</p>}
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={pinConfigured && !pinValue}
+                  onClick={() => void handleActivateAdmin()}
+                  className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#1c1917] px-4 text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-40"
+                >
+                  <Lock className="h-4 w-4" />
+                  Activar modo administrador
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowPinEntry(false)
+                    setPinError(null)
+                  }}
+                  className="min-h-11 rounded-xl border border-stone-200 px-4 text-sm font-semibold text-stone-600 active:bg-stone-100"
+                >
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={startAdminActivation}
+              className="mt-3 flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 px-4 text-sm font-semibold text-stone-500 active:bg-stone-100"
+            >
+              <Lock className="h-4 w-4" />
+              Modo administrador
+            </button>
+          )
+        ) : (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-amber-500 px-3 py-1.5 text-[11px] font-bold tracking-widest text-stone-900">
+              ADMIN · SOLO ESTA SESIÓN
+            </span>
+            <button
+              type="button"
+              onClick={() => setRole('user')}
+              className="min-h-11 rounded-xl border border-red-200 bg-red-50 px-4 text-sm font-semibold text-red-700 active:bg-red-100"
+            >
+              Salir de modo administrador
+            </button>
+          </div>
+        )}
       </section>
 
       {/* Ajustes de lectura actuales */}

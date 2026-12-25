@@ -140,6 +140,8 @@ export interface HakhamSettings {
   annualBookGoal?: number
   /** Versión estructurada activa (id en bibleTexts), si el usuario eligió una. */
   activeBibleTextId?: number | null
+  /** Biblia MD/PDF activa (id en books, categoría 'bible'), si el usuario eligió una. */
+  activeBibleBookId?: number | null
   /** Último día de apertura de la app (local YYYY-MM-DD). */
   lastActiveDate?: string | null
   /** Último día con lectura bíblica completada (local YYYY-MM-DD). */

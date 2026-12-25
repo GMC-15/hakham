@@ -1,14 +1,16 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   BookOpen,
   Check,
   ChevronDown,
   ChevronRight,
+  Download,
   FileText,
   FileUp,
   NotebookPen,
   Search,
   Share2,
+  ShieldCheck,
   Trash2,
   X,
 } from 'lucide-react'
@@ -22,15 +24,22 @@ import {
   importFullYearPlan,
   parseFullYearPlanJson,
 } from '../data/chronologicalPlan'
-import { importStructuredBibleJson } from '../lib/structuredBible'
+import { parseStructuredBibleJson, type ParsedStructuredBible } from '../lib/bibleTextParser'
+import { importParsedStructuredBible } from '../lib/structuredBible'
 import { markDayManual } from '../lib/bibleAutoComplete'
-import { BUNDLED_BIBLES, downloadBundledBible } from '../lib/bundledBibles'
+import { buildMarkdownParts, defaultTargetDate } from '../lib/reading'
+import {
+  fetchCatalog,
+  downloadCatalogEntry,
+  type CatalogEntry,
+} from '../services/bibleCatalog'
 import {
   HIGHLIGHT_COLORS,
   HIGHLIGHT_COLOR_LIST,
 } from '../lib/highlights'
 import { BibleShareModal, type BibleShareEntry } from '../components/BibleShareModal'
 import { useLiveQuery } from '../hooks/useLiveQuery'
+import { useRoleMode } from '../utils/roleMode'
 import type { TabId } from '../components/Layout/BottomNav'
 
 type DayFilter = 'all' | 'pending' | 'completed'
@@ -100,6 +109,7 @@ export function BibleView({
   importHint,
   onCloseImportHint,
 }: BibleViewProps) {
+  const { isAdmin } = useRoleMode()
   const plan = useLiveQuery(() => hakhamDB.biblePlan.orderBy('id').toArray(), [])
   const bibleBooks = useLiveQuery(
     () => hakhamDB.books.where('category').equals('bible').toArray(),
@@ -109,23 +119,79 @@ export function BibleView({
   const allHighlights = useLiveQuery(() => hakhamDB.bibleHighlights.toArray(), [])
   const settings = useLiveQuery(() => hakhamDB.settings.get(1), [])
 
-  const setSubtab = onSubtabChange
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<DayFilter>('all')
   const [expandedId, setExpandedId] = useState<number | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [isError, setIsError] = useState(false)
-  const [structuredStatus, setStructuredStatus] = useState<string | null>(null)
-  const [structuredError, setStructuredError] = useState(false)
-  const [structuredBusy, setStructuredBusy] = useState(false)
-  const [downloadingShort, setDownloadingShort] = useState<string | null>(null)
-  const [bundledStatus, setBundledStatus] = useState<string | null>(null)
-  const [bundledError, setBundledError] = useState(false)
   const [colorFilter, setColorFilter] = useState<ColorFilter>('all')
   const [confirmDeleteHighlightId, setConfirmDeleteHighlightId] = useState<number | null>(null)
   const [shareEntry, setShareEntry] = useState<BibleShareEntry | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const setSubtab = onSubtabChange
+
+  // --- Catálogo descargable (usuario) ---
+  const [catalogEntries, setCatalogEntries] = useState<CatalogEntry[]>([])
+  const [catalogSettled, setCatalogSettled] = useState(false)
+  const [catalogNotice, setCatalogNotice] = useState<string | null>(null)
+  const [catalogQuery, setCatalogQuery] = useState('')
+  const [langFilter, setLangFilter] = useState('es')
+  const [downloadingKey, setDownloadingKey] = useState<string | null>(null)
+  const [downloadProgress, setDownloadProgress] = useState<{
+    fraction: number | null
+    loadedBytes: number
+  } | null>(null)
+  const [catalogStatus, setCatalogStatus] = useState<string | null>(null)
+  const [catalogStatusError, setCatalogStatusError] = useState(false)
+  const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null)
+
+  // --- Panel administrador ---
+  const [structuredPreview, setStructuredPreview] = useState<{
+    parsed: ParsedStructuredBible
+    fileName: string
+  } | null>(null)
+  const [structuredBusy, setStructuredBusy] = useState(false)
+  const [structuredStatus, setStructuredStatus] = useState<string | null>(null)
+  const [structuredError, setStructuredError] = useState(false)
   const structuredFileRef = useRef<HTMLInputElement>(null)
+  const adminPlanFileRef = useRef<HTMLInputElement>(null)
+  const [adminBibleFile, setAdminBibleFile] = useState<File | null>(null)
+  const [adminBibleInfo, setAdminBibleInfo] = useState<string | null>(null)
+  const [adminBibleTitle, setAdminBibleTitle] = useState('')
+  const [adminBibleAuthor, setAdminBibleAuthor] = useState('')
+  const [adminBibleStatus, setAdminBibleStatus] = useState<string | null>(null)
+  const [adminBibleError, setAdminBibleError] = useState(false)
+  const [adminBibleBusy, setAdminBibleBusy] = useState(false)
+  const adminBibleFileRef = useRef<HTMLInputElement>(null)
+  const [catalogTextId, setCatalogTextId] = useState<string>('')
+  const [catalogEntryPreview, setCatalogEntryPreview] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (subtab !== 'bibles') return
+    let cancelled = false
+    fetchCatalog()
+      .then((res) => {
+        if (cancelled) return
+        setCatalogEntries(res.entries)
+        const notes = [res.customError, res.helloaoError].filter(Boolean)
+        setCatalogNotice(notes.length > 0 ? notes.join(' ') : null)
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCatalogNotice(
+            'Sin conexión: necesitas internet solo para descargar una nueva versión; tus Biblias ya guardadas siguen funcionando offline.',
+          )
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setCatalogSettled(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [subtab])
+
+  const catalogLoading = subtab === 'bibles' && !catalogSettled
 
   const completedCount = plan?.filter((d) => d.completed).length ?? 0
   const pendingCount = (plan?.length ?? 0) - completedCount
@@ -161,6 +227,8 @@ export function BibleView({
   const textsByVersionId = new Map(
     (structuredTexts ?? []).filter((t) => t.id !== undefined).map((t) => [t.versionId, t]),
   )
+  const activeTextId = settings?.activeBibleTextId ?? null
+  const activeBookId = settings?.activeBibleBookId ?? null
 
   const sortedHighlights = [...(allHighlights ?? [])].sort(
     (a, b) => b.createdAt - a.createdAt,
@@ -190,44 +258,197 @@ export function BibleView({
     }
   }
 
-  const handleImportStructured = async (file: File) => {
-    setStructuredBusy(true)
+  const handleStructuredFile = async (file: File) => {
     setStructuredError(false)
     setStructuredStatus(null)
+    setStructuredBusy(true)
     try {
-      const result = await importStructuredBibleJson(await file.text())
+      const parsed = parseStructuredBibleJson(await file.text())
+      setStructuredPreview({ parsed, fileName: file.name })
       setStructuredStatus(
-        `${result.name} (${result.shortName}) importada: ${result.books} libros · ${result.chapters.toLocaleString('es-ES')} capítulos · ${result.verses.toLocaleString('es-ES')} versículos.` +
-          (result.replaced ? ' Reemplazó la copia anterior; tus resaltados se conservan.' : ''),
+        `Vista previa de ${file.name}: se encontró ${parsed.name} (${parsed.shortName}) con ${parsed.booksIndex.length} libros, ${parsed.chapters.length.toLocaleString('es-ES')} capítulos y ${parsed.totalVerses.toLocaleString('es-ES')} versículos. Confirma para guardarla.`,
       )
     } catch (err) {
+      setStructuredPreview(null)
       setStructuredError(true)
       setStructuredStatus(
-        err instanceof Error ? err.message : 'No se pudo importar la Biblia estructurada.',
+        err instanceof Error ? err.message : 'No se pudo leer la Biblia estructurada.',
       )
     } finally {
       setStructuredBusy(false)
     }
   }
 
-  const handleDownloadBundled = async (shortName: string) => {
-    setDownloadingShort(shortName)
-    setBundledError(false)
-    setBundledStatus(null)
+  const confirmStructuredImport = async () => {
+    if (!structuredPreview) return
+    setStructuredBusy(true)
+    setStructuredError(false)
     try {
-      const result = await downloadBundledBible(shortName)
-      await updateSettings({ activeBibleTextId: result.textId })
-      setBundledStatus(
-        `${result.name} (${result.shortName}) descargada y guardada en este dispositivo. Es tu versión activa para «Leer ahora»; ábrela cuando quieras.`,
+      const result = await importParsedStructuredBible(structuredPreview.parsed)
+      await updateSettings({ activeBibleTextId: result.textId, activeBibleBookId: null })
+      setStructuredStatus(
+        `${result.name} (${result.shortName}) importada: ${result.books} libros · ${result.chapters.toLocaleString('es-ES')} capítulos · ${result.verses.toLocaleString('es-ES')} versículos. Es tu versión activa.` +
+          (result.replaced ? ' Reemplazó la copia anterior; tus resaltados se conservan.' : ''),
+      )
+      setStructuredPreview(null)
+    } catch {
+      setStructuredError(true)
+      setStructuredStatus('No se pudo guardar la Biblia estructurada.')
+    } finally {
+      setStructuredBusy(false)
+    }
+  }
+
+  const handleAdminBibleFile = async (file: File | null) => {
+    setAdminBibleFile(file)
+    setAdminBibleInfo(null)
+    setAdminBibleStatus(null)
+    if (!file) return
+    setAdminBibleTitle(file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '))
+    const lower = file.name.toLowerCase()
+    if (lower.endsWith('.pdf')) {
+      setAdminBibleInfo('PDF: se contarán las páginas reales al guardarla.')
+      return
+    }
+    try {
+      const parts = buildMarkdownParts(await file.text())
+      setAdminBibleInfo(
+        `Markdown: ≈${parts.totalUnits} páginas virtuales · ${parts.chapters.length} capítulos en el índice.`,
+      )
+    } catch {
+      setAdminBibleInfo('Markdown: se procesará al guardar.')
+    }
+  }
+
+  const saveAdminBible = async () => {
+    if (!adminBibleFile) return
+    setAdminBibleBusy(true)
+    setAdminBibleError(false)
+    setAdminBibleStatus(null)
+    try {
+      const lowerName = adminBibleFile.name.toLowerCase()
+      const title = adminBibleTitle.trim() || adminBibleFile.name.replace(/\.[^.]+$/, '')
+      const author = adminBibleAuthor.trim() || 'Desconocido'
+      if (lowerName.endsWith('.pdf')) {
+        let totalUnits = 1
+        try {
+          const { getPdfPageCount } = await import('../lib/pdf')
+          totalUnits = await getPdfPageCount(adminBibleFile)
+        } catch {
+          totalUnits = 1
+        }
+        await hakhamDB.books.add({
+          title,
+          author,
+          format: 'pdf',
+          content: adminBibleFile,
+          totalUnits: Math.max(1, totalUnits),
+          currentUnit: 1,
+          scrollRatio: 0,
+          targetDate: defaultTargetDate(),
+          category: 'bible',
+          createdAt: Date.now(),
+        })
+      } else {
+        const textContent = await adminBibleFile.text()
+        const parts = buildMarkdownParts(textContent)
+        await hakhamDB.books.add({
+          title,
+          author,
+          format: 'md',
+          content: textContent,
+          totalUnits: parts.totalUnits,
+          currentUnit: 1,
+          chapters: parts.chapters,
+          scrollRatio: 0,
+          targetDate: defaultTargetDate(),
+          category: 'bible',
+          createdAt: Date.now(),
+        })
+      }
+      setAdminBibleStatus(`«${title}» guardada en este dispositivo, lista offline en Mis Biblias instaladas.`)
+      setAdminBibleFile(null)
+      setAdminBibleInfo(null)
+      setAdminBibleTitle('')
+      setAdminBibleAuthor('')
+      if (adminBibleFileRef.current) adminBibleFileRef.current.value = ''
+    } catch {
+      setAdminBibleError(true)
+      setAdminBibleStatus('No se pudo guardar la Biblia. Inténtalo de nuevo.')
+    } finally {
+      setAdminBibleBusy(false)
+    }
+  }
+
+  const exportCatalogEntry = () => {
+    const textRecord =
+      sortedTexts.find((t) => String(t.id) === catalogTextId) ?? sortedTexts[0]
+    if (!textRecord) return
+    const entry = {
+      id: textRecord.versionId,
+      name: textRecord.name,
+      shortName: textRecord.shortName,
+      language: 'es',
+      licenseInfo: '',
+      format: 'structured-json',
+      url: `https://TU-DOMINIO/bibles/${textRecord.shortName}.json.gz`,
+    }
+    const json = JSON.stringify(entry, null, 2)
+    setCatalogEntryPreview(json)
+    const blob = new Blob([json], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'catalog-entry.json'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+  }
+
+  const handleDownloadCatalog = async (entry: CatalogEntry) => {
+    setDownloadingKey(entry.key)
+    setDownloadProgress(null)
+    setCatalogStatusError(false)
+    setCatalogStatus(null)
+    try {
+      const result = await downloadCatalogEntry(entry, (fraction, loadedBytes) => {
+        setDownloadProgress({ fraction, loadedBytes })
+      })
+      await updateSettings({ activeBibleTextId: result.textId, activeBibleBookId: null })
+      setCatalogStatus(
+        `${result.name} (${result.shortName}) descargada y guardada offline. Es tu versión activa para «Leer ahora».`,
       )
     } catch (err) {
-      setBundledError(true)
-      setBundledStatus(
-        err instanceof Error ? err.message : 'No se pudo descargar la versión.',
+      setCatalogStatusError(true)
+      setCatalogStatus(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo descargar la Biblia. Revisa tu conexión e inténtalo de nuevo.',
       )
     } finally {
-      setDownloadingShort(null)
+      setDownloadingKey(null)
+      setDownloadProgress(null)
     }
+  }
+
+  const deleteInstalledText = async (id: number) => {
+    await hakhamDB.transaction('rw', [hakhamDB.bibleTexts, hakhamDB.bibleChapters], async () => {
+      await hakhamDB.bibleChapters.where('textId').equals(id).delete()
+      await hakhamDB.bibleTexts.delete(id)
+    })
+    if (activeTextId === id) {
+      await updateSettings({ activeBibleTextId: null })
+    }
+    setConfirmDeleteKey(null)
+  }
+
+  const deleteInstalledBook = async (id: number) => {
+    await hakhamDB.books.delete(id)
+    if (activeBookId === id) {
+      await updateSettings({ activeBibleBookId: null })
+    }
+    setConfirmDeleteKey(null)
   }
 
   const toggleDay = async (day: BiblePlanDay) => {
@@ -246,6 +467,30 @@ export function BibleView({
     { id: 'bibles', label: 'Mis Biblias', count: biblesCount },
     { id: 'highlights', label: 'Resaltados', count: sortedHighlights.length },
   ]
+
+  const languageOptions = (() => {
+    const map = new Map<string, string>()
+    for (const e of catalogEntries) map.set(e.language, e.languageLabel)
+    if (!map.has('es')) map.set('es', 'Español')
+    return [...map.entries()]
+  })()
+
+  const filteredCatalog = catalogEntries.filter((e) => {
+    if (langFilter !== 'all' && e.language !== langFilter) return false
+    const q = catalogQuery.trim().toLowerCase()
+    if (!q) return true
+    return (
+      e.name.toLowerCase().includes(q) ||
+      e.shortName.toLowerCase().includes(q) ||
+      e.id.toLowerCase().includes(q)
+    )
+  })
+
+  const installedTextFor = (entry: CatalogEntry) =>
+    sortedTexts.find((t) => t.versionId === entry.id || t.shortName === entry.shortName)
+
+  const adminInputClass =
+    'min-h-12 w-full rounded-xl border border-stone-200 bg-white px-3.5 text-base text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 focus:outline-none'
 
   return (
     <div className="space-y-4">
@@ -307,48 +552,55 @@ export function BibleView({
 
       {subtab === 'plan' && (
         <>
-          {/* Importar plan cronológico propio (JSON de 365 días) */}
-          <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
-            <h2 className="font-serif text-lg font-semibold text-stone-900">Mi plan cronológico</h2>
-            <p className="mt-1 text-sm leading-relaxed text-stone-500">
-              Ahora tienes sembrados los primeros {total} días (Génesis y Job). Importa tu propia
-              estructura de 365 días en JSON para reemplazar el plan; tu progreso y notas se
-              conservan.
-            </p>
-            <p className="mt-2 rounded-xl bg-stone-50 px-3 py-2 font-mono text-[11px] leading-relaxed break-all text-stone-500">
-              {`[{"day":1,"passages":["Génesis 1:1–2:25"]}, …]`}
-            </p>
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#1c1917] px-4 text-sm font-semibold text-white active:bg-stone-800"
-            >
-              <FileUp className="h-5 w-5" />
-              Importar mi plan cronológico (JSON)
-            </button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".json,application/json"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0]
-                if (file) void handleImportPlan(file)
-                e.target.value = ''
-              }}
-            />
-            {status && (
-              <p
-                className={`mt-3 rounded-xl px-3 py-2 text-sm ${
-                  isError ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-800'
-                }`}
-              >
-                {status}
+          {isAdmin && (
+            <section className="rounded-3xl border border-amber-300 bg-amber-50/60 p-5 shadow-sm">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-stone-900">
+                  <ShieldCheck className="h-5 w-5 text-amber-700" />
+                  Mi plan cronológico
+                </h2>
+                <span className="rounded-full bg-amber-500 px-2.5 py-1 text-[10px] font-bold tracking-widest text-stone-900">
+                  ADMIN
+                </span>
+              </div>
+              <p className="mt-1 text-sm leading-relaxed text-stone-600">
+                Importa tu propia estructura de 365 días en JSON para reemplazar el plan; tu
+                progreso y notas se conservan.
               </p>
-            )}
-          </section>
+              <p className="mt-2 rounded-xl bg-white/70 px-3 py-2 font-mono text-[11px] leading-relaxed break-all text-stone-500">
+                {`[{"day":1,"passages":["Génesis 1:1–2:25"]}, …]`}
+              </p>
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#1c1917] px-4 text-sm font-semibold text-white active:bg-stone-800"
+              >
+                <FileUp className="h-5 w-5" />
+                Importar mi plan cronológico (JSON)
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  if (file) void handleImportPlan(file)
+                  e.target.value = ''
+                }}
+              />
+              {status && (
+                <p
+                  className={`mt-3 rounded-xl px-3 py-2 text-sm ${
+                    isError ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-800'
+                  }`}
+                >
+                  {status}
+                </p>
+              )}
+            </section>
+          )}
 
-          {/* Filtros + buscador */}
           <div className="space-y-2.5">
             <div
               className="grid grid-cols-3 gap-1 rounded-2xl border border-stone-200 bg-white p-1 shadow-sm"
@@ -387,7 +639,6 @@ export function BibleView({
             </div>
           </div>
 
-          {/* Lista de días */}
           {!plan ? (
             <p className="py-8 text-center text-sm text-stone-500">Cargando el plan…</p>
           ) : filteredPlan.length === 0 ? (
@@ -466,9 +717,8 @@ export function BibleView({
           {importHint && (
             <div className="flex items-start gap-3 rounded-3xl border border-amber-200 bg-amber-50 p-4">
               <p className="flex-1 text-sm leading-relaxed text-amber-950">
-                Para leer el pasaje de hoy primero elige una Biblia: abajo puedes descargar una
-                de las versiones incluidas, importar una estructurada (JSON) o subir una
-                .md/.pdf desde Libros.
+                Para leer el pasaje de hoy primero elige una Biblia: descarga una versión de
+                abajo o ábrela si ya está instalada en este dispositivo.
               </p>
               <button
                 type="button"
@@ -481,219 +731,611 @@ export function BibleView({
             </div>
           )}
 
-          {/* Versiones incluidas en el paquete: descarga bajo demanda a IndexedDB */}
-          <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
-            <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-stone-900">
-              <BookOpen className="h-5 w-5 text-amber-700" />
-              Versiones incluidas
-            </h2>
-            <p className="mt-1 text-sm leading-relaxed text-stone-500">
-              {BUNDLED_BIBLES.length} traducciones en español listas para descargar una vez
-              (~1,3 MB) y leer siempre sin conexión. La que descargues queda como tu versión
-              activa para «Leer ahora» y podrás cambiar entre versiones dentro del lector.
-            </p>
-            {bundledStatus && (
-              <p
-                className={`mt-3 rounded-xl px-3 py-2 text-sm ${
-                  bundledError ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-800'
-                }`}
-              >
-                {bundledStatus}
+          {isAdmin && (
+            <section className="rounded-3xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-5 shadow-sm">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-stone-900">
+                  <ShieldCheck className="h-5 w-5 text-amber-700" />
+                  Administración de Biblias y Plan
+                </h2>
+                <span className="rounded-full bg-amber-500 px-2.5 py-1 text-[10px] font-bold tracking-widest text-stone-900">
+                  ADMIN
+                </span>
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-stone-500">
+                Herramientas de administrador de este dispositivo. Nada de esto es visible en
+                modo usuario.
               </p>
-            )}
-            <ul className="mt-4 space-y-2">
-              {BUNDLED_BIBLES.map((info) => {
-                const imported = sortedTexts.find((t) => t.versionId === info.shortName)
-                const busy = downloadingShort === info.shortName
-                return (
-                  <li
-                    key={info.shortName}
-                    className="flex items-center gap-3 rounded-2xl bg-[#faf6ee] px-3.5 py-2.5"
+
+              {/* 1) Biblia estructurada (JSON) con vista previa y confirmación */}
+              <div className="mt-5 border-t border-amber-200 pt-4">
+                <h3 className="font-serif text-base font-semibold text-stone-900">
+                  Importar Biblia estructurada (JSON)
+                </h3>
+                <p className="mt-1 text-sm leading-relaxed text-stone-600">
+                  JSON tipo YouVersion (con `books[].chapters[].items[]`). Primero se valida y
+                  se muestra el resumen; nada se guarda hasta confirmar.
+                </p>
+                <button
+                  type="button"
+                  disabled={structuredBusy}
+                  onClick={() => structuredFileRef.current?.click()}
+                  className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#1c1917] px-4 text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-50"
+                >
+                  <FileUp className="h-5 w-5" />
+                  {structuredBusy ? 'Procesando…' : 'Elegir archivo JSON estructurado'}
+                </button>
+                <input
+                  ref={structuredFileRef}
+                  type="file"
+                  accept=".json,application/json"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (file) void handleStructuredFile(file)
+                    e.target.value = ''
+                  }}
+                />
+                {structuredStatus && (
+                  <p
+                    className={`mt-3 rounded-xl px-3 py-2 text-sm ${
+                      structuredError ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-800'
+                    }`}
                   >
-                    <span className="flex h-10 shrink-0 items-center justify-center rounded-xl bg-[#1c1917] px-2 font-serif text-[11px] font-bold text-amber-100">
-                      {info.shortName}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-serif text-base font-semibold text-stone-900">
-                        {info.name}
-                      </span>
-                      <span className="block truncate text-xs text-stone-500">
-                        {info.books} libros · ~{(info.sizeKB / 1024).toFixed(1).replace('.', ',')} MB ·{' '}
-                        {imported ? 'guardada en este dispositivo' : 'no descargada'}
-                      </span>
-                    </span>
-                    {imported && imported.id !== undefined ? (
-                      <button
-                        type="button"
-                        onClick={() => onOpenStructuredBible(imported.id as number, 1, 1)}
-                        className="min-h-11 shrink-0 rounded-xl bg-[#1c1917] px-4 text-sm font-semibold text-white active:bg-stone-800"
-                      >
-                        Abrir
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={busy || downloadingShort !== null}
-                        onClick={() => void handleDownloadBundled(info.shortName)}
-                        className="min-h-11 shrink-0 rounded-xl bg-amber-100 px-4 text-sm font-semibold text-stone-900 active:bg-amber-200 disabled:opacity-50"
-                      >
-                        {busy ? 'Descargando…' : 'Descargar'}
-                      </button>
+                    {structuredStatus}
+                  </p>
+                )}
+                {structuredPreview && (
+                  <div className="mt-3 rounded-2xl border border-amber-200 bg-white p-3.5">
+                    <p className="text-sm leading-relaxed text-stone-700">
+                      <strong>{structuredPreview.parsed.name}</strong> ({structuredPreview.parsed.shortName}) ·{' '}
+                      {structuredPreview.parsed.booksIndex.length} libros ·{' '}
+                      {structuredPreview.parsed.chapters.length.toLocaleString('es-ES')} capítulos ·{' '}
+                      {structuredPreview.parsed.totalVerses.toLocaleString('es-ES')} versículos
+                    </p>
+                    {structuredPreview.parsed.chapters.length !== 1189 && (
+                      <p className="mt-1.5 text-sm text-amber-800">
+                        ⚠️ El conteo de capítulos difiere de 1.189 (esperado en una Biblia de 66
+                        libros): puede ser una edición con deuterocanónicos o textos extra.
+                        Puedes importarla igualmente.
+                      </p>
                     )}
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
-
-          {/* Importar Biblia estructurada (JSON tipo YouVersion) */}
-          <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
-            <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-stone-900">
-              <BookOpen className="h-5 w-5 text-amber-700" />
-              Biblias estructuradas (JSON)
-            </h2>
-            <p className="mt-1 text-sm leading-relaxed text-stone-500">
-              Importa una versión por versículos (JSON tipo YouVersion, ej. RVR1960, NVI, LBLA)
-              para leer por libro y capítulo, resaltar versículos y compartirlos. Se guarda en
-              este dispositivo, sin conexión.
-            </p>
-            <button
-              type="button"
-              disabled={structuredBusy}
-              onClick={() => structuredFileRef.current?.click()}
-              className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#1c1917] px-4 text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-50"
-            >
-              <FileUp className="h-5 w-5" />
-              {structuredBusy ? 'Importando Biblia…' : 'Importar Biblia estructurada (JSON)'}
-            </button>
-            <input
-              ref={structuredFileRef}
-              type="file"
-              accept=".json,application/json"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0]
-                if (file) void handleImportStructured(file)
-                e.target.value = ''
-              }}
-            />
-            {structuredStatus && (
-              <p
-                className={`mt-3 rounded-xl px-3 py-2 text-sm ${
-                  structuredError ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-800'
-                }`}
-              >
-                {structuredStatus}
-              </p>
-            )}
-
-            {sortedTexts.length > 0 && (
-              <ul className="mt-4 space-y-2">
-                {sortedTexts.map((textRecord) => {
-                  const chapterTotal = textRecord.booksIndex.reduce(
-                    (sum, b) => sum + b.chapters,
-                    0,
-                  )
-                  return (
-                    <li key={textRecord.id}>
+                    <div className="mt-3 flex gap-2">
                       <button
                         type="button"
-                        disabled={textRecord.id === undefined}
-                        onClick={() =>
-                          textRecord.id !== undefined &&
-                          onOpenStructuredBible(textRecord.id, 1, 1)
-                        }
-                        className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-[#faf6ee] px-3.5 py-2.5 text-left active:bg-amber-100 disabled:opacity-50"
+                        disabled={structuredBusy}
+                        onClick={() => void confirmStructuredImport()}
+                        className="min-h-11 flex-1 rounded-xl bg-[#1c1917] px-4 text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-50"
                       >
-                        <span className="flex h-10 shrink-0 items-center justify-center rounded-xl bg-[#1c1917] px-2 font-serif text-xs font-bold text-amber-100">
-                          {textRecord.shortName}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-serif text-base font-semibold text-stone-900">
-                            {textRecord.name}
-                          </span>
-                          <span className="block truncate text-xs text-stone-500">
-                            {textRecord.booksIndex.length} libros · {chapterTotal.toLocaleString('es-ES')} capítulos ·
-                            versículos resaltables
-                          </span>
-                        </span>
-                        <ChevronRight className="h-5 w-5 shrink-0 text-stone-400" />
+                        Confirmar importación
                       </button>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </section>
+                      <button
+                        type="button"
+                        disabled={structuredBusy}
+                        onClick={() => {
+                          setStructuredPreview(null)
+                          setStructuredStatus(null)
+                        }}
+                        className="min-h-11 rounded-xl border border-stone-200 px-4 text-sm font-semibold text-stone-600 active:bg-stone-100"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
 
-          {/* Biblias .md/.pdf subidas por el usuario (categoría 'bible') */}
+              {/* 2) Subir Biblia en archivo local (PDF/MD) */}
+              <div className="mt-5 border-t border-amber-200 pt-4">
+                <h3 className="font-serif text-base font-semibold text-stone-900">
+                  Subir Biblia en archivo local (PDF / MD)
+                </h3>
+                <p className="mt-1 text-sm leading-relaxed text-stone-600">
+                  Se guarda como Biblia en este dispositivo (no se mezcla con tus libros
+                  personales de Libros).
+                </p>
+                <button
+                  type="button"
+                  onClick={() => adminBibleFileRef.current?.click()}
+                  className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-amber-300 bg-white/70 px-4 text-sm font-semibold text-stone-700 active:bg-amber-100"
+                >
+                  <FileUp className="h-5 w-5 shrink-0" />
+                  <span className="truncate">
+                    {adminBibleFile ? adminBibleFile.name : 'Elegir archivo .pdf, .md o .txt'}
+                  </span>
+                </button>
+                <input
+                  ref={adminBibleFileRef}
+                  type="file"
+                  accept=".pdf,.md,.markdown,.txt,application/pdf,text/markdown,text/plain"
+                  className="hidden"
+                  onChange={(e) => void handleAdminBibleFile(e.target.files?.[0] ?? null)}
+                />
+                {adminBibleInfo && (
+                  <p className="mt-2 rounded-xl bg-white/70 px-3 py-2 text-xs leading-relaxed text-stone-600">
+                    {adminBibleInfo}
+                  </p>
+                )}
+                <div className="mt-3 grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label htmlFor="admin-bible-title" className="text-xs font-semibold tracking-wide text-stone-500 uppercase">
+                      Título
+                    </label>
+                    <input
+                      id="admin-bible-title"
+                      value={adminBibleTitle}
+                      onChange={(e) => setAdminBibleTitle(e.target.value)}
+                      className={`${adminInputClass} mt-1.5`}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="admin-bible-author" className="text-xs font-semibold tracking-wide text-stone-500 uppercase">
+                      Autor / versión
+                    </label>
+                    <input
+                      id="admin-bible-author"
+                      value={adminBibleAuthor}
+                      onChange={(e) => setAdminBibleAuthor(e.target.value)}
+                      placeholder="Ej. RVR1960"
+                      className={`${adminInputClass} mt-1.5`}
+                    />
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={!adminBibleFile || adminBibleBusy}
+                  onClick={() => void saveAdminBible()}
+                  className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#1c1917] px-4 text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-40"
+                >
+                  {adminBibleBusy ? 'Guardando Biblia…' : 'Guardar Biblia en este dispositivo'}
+                </button>
+                {adminBibleStatus && (
+                  <p
+                    className={`mt-3 rounded-xl px-3 py-2 text-sm ${
+                      adminBibleError ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-800'
+                    }`}
+                  >
+                    {adminBibleStatus}
+                  </p>
+                )}
+              </div>
+
+              {/* 3) Plan cronológico (también disponible en la subpestaña Plan) */}
+              <div className="mt-5 border-t border-amber-200 pt-4">
+                <h3 className="font-serif text-base font-semibold text-stone-900">
+                  Importar / reemplazar plan cronológico (JSON)
+                </h3>
+                <p className="mt-1 text-sm leading-relaxed text-stone-600">
+                  Reemplaza la estructura de 365 días conservando tu progreso y notas.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => adminPlanFileRef.current?.click()}
+                  className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border-2 border-stone-300 bg-white px-4 text-sm font-semibold text-stone-800 active:bg-stone-100"
+                >
+                  <FileUp className="h-5 w-5" />
+                  Importar plan cronológico (JSON)
+                </button>
+                <input
+                  ref={adminPlanFileRef}
+                  type="file"
+                  accept=".json,application/json"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (file) void handleImportPlan(file)
+                    e.target.value = ''
+                  }}
+                />
+                {status && (
+                  <p
+                    className={`mt-3 rounded-xl px-3 py-2 text-sm ${
+                      isError ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-800'
+                    }`}
+                  >
+                    {status}
+                  </p>
+                )}
+              </div>
+
+              {/* 4) Helper de catálogo propio */}
+              <div className="mt-5 border-t border-amber-200 pt-4">
+                <h3 className="font-serif text-base font-semibold text-stone-900">
+                  Exportar metadatos de catálogo
+                </h3>
+                <p className="mt-1 text-sm leading-relaxed text-stone-600">
+                  Genera una entrada `catalog-entry.json` lista para alojar en tu propio
+                  servidor/CDN y servirla a otros dispositivos vía `VITE_BIBLE_CATALOG_URL`.
+                </p>
+                {sortedTexts.length === 0 ? (
+                  <p className="mt-2 text-sm text-stone-500">
+                    Importa primero una Biblia estructurada para exportar su entrada.
+                  </p>
+                ) : (
+                  <>
+                    <label htmlFor="catalog-entry-text" className="mt-3 block text-xs font-semibold tracking-wide text-stone-500 uppercase">
+                      Versión instalada
+                    </label>
+                    <select
+                      id="catalog-entry-text"
+                      value={catalogTextId || String(sortedTexts[0].id ?? '')}
+                      onChange={(e) => setCatalogTextId(e.target.value)}
+                      className={`${adminInputClass} mt-1.5`}
+                    >
+                      {sortedTexts.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.shortName} · {t.name}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={exportCatalogEntry}
+                      className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#1c1917] px-4 text-sm font-semibold text-white active:bg-stone-800"
+                    >
+                      <Download className="h-5 w-5" />
+                      Exportar metadatos de catálogo (catalog-entry.json)
+                    </button>
+                    {catalogEntryPreview && (
+                      <pre className="mt-3 overflow-x-auto rounded-2xl bg-stone-900 p-3.5 text-[11px] leading-relaxed text-stone-100">
+                        {catalogEntryPreview}
+                      </pre>
+                    )}
+                  </>
+                )}
+              </div>
+            </section>
+          )}
+
+          {/* Instaladas (offline) */}
           <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between gap-3">
               <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-stone-900">
                 <BookOpen className="h-5 w-5 text-amber-700" />
-                Biblias subidas (.md / .pdf)
+                Mis Biblias instaladas
               </h2>
               <span className="rounded-full bg-stone-100 px-2.5 py-1 text-[11px] font-bold text-stone-600">
-                {sortedBibles.length}
+                {biblesCount}
               </span>
             </div>
+            <p className="mt-1 text-xs text-stone-400">
+              Guardadas en este dispositivo: se leen siempre, incluso sin conexión.
+            </p>
 
-            {!bibleBooks ? (
+            {!structuredTexts || !bibleBooks ? (
               <p className="mt-3 text-sm text-stone-500">Cargando tus Biblias…</p>
-            ) : sortedBibles.length === 0 ? (
+            ) : sortedTexts.length === 0 && sortedBibles.length === 0 ? (
               <>
-                <p className="mt-2 text-sm leading-relaxed text-stone-500">
-                  Todavía no has subido ninguna Biblia en archivo. Importa un .md o .pdf y
-                  clasifícalo como «Biblia» para leerlo desde aquí.
+                <p className="mt-3 text-sm leading-relaxed text-stone-500">
+                  Aún no tienes Biblias instaladas. Descarga una versión abajo para leerla sin
+                  conexión.
                 </p>
                 <button
                   type="button"
                   onClick={() => onNavigate('books')}
-                  className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-amber-50 px-4 text-sm font-semibold text-amber-900 active:bg-amber-100"
+                  className="mt-3 flex min-h-11 items-center gap-1.5 rounded-xl bg-amber-50 px-4 text-sm font-semibold text-amber-900 active:bg-amber-100"
                 >
-                  <FileUp className="h-5 w-5" />
-                  Subir una Biblia (.md o .pdf)
+                  Tus libros personales están en Libros
+                  <ChevronRight className="h-4 w-4" />
                 </button>
               </>
             ) : (
-              <ul className="mt-3 space-y-2">
-                {sortedBibles.map((book) => {
-                  const percent =
-                    book.totalUnits > 0
-                      ? Math.round((book.currentUnit / book.totalUnits) * 100)
-                      : 0
-                  return (
-                    <li key={book.id}>
-                      <button
-                        type="button"
-                        disabled={book.id === undefined}
-                        onClick={() => book.id !== undefined && onOpenBook(book.id)}
-                        className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-[#faf6ee] px-3.5 py-2.5 text-left active:bg-amber-100 disabled:opacity-50"
-                      >
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-stone-700">
-                          {book.format === 'pdf' ? (
-                            <FileText className="h-5 w-5" />
+              <>
+                {sortedTexts.length > 0 && (
+                  <ul className="mt-3 space-y-2">
+                    {sortedTexts.map((textRecord) => {
+                      const isActive = activeTextId === textRecord.id
+                      const deleteKey = `text-${textRecord.id}`
+                      const confirming = confirmDeleteKey === deleteKey
+                      return (
+                        <li
+                          key={textRecord.id}
+                          className="flex items-center gap-3 rounded-2xl bg-[#faf6ee] px-3.5 py-2.5"
+                        >
+                          <span className="flex h-10 shrink-0 items-center justify-center rounded-xl bg-[#1c1917] px-2 font-serif text-xs font-bold text-amber-100">
+                            {textRecord.shortName}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-serif text-base font-semibold text-stone-900">
+                              {textRecord.name}
+                            </span>
+                            <span className="block truncate text-xs text-stone-500">
+                              {textRecord.booksIndex.length} libros · Lista offline
+                            </span>
+                          </span>
+                          {isActive ? (
+                            <span className="shrink-0 rounded-full bg-emerald-700 px-2.5 py-1.5 text-[11px] font-bold text-white">
+                              Activa
+                            </span>
                           ) : (
-                            <BookOpen className="h-5 w-5" />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void updateSettings({
+                                  activeBibleTextId: textRecord.id ?? null,
+                                  activeBibleBookId: null,
+                                })
+                              }
+                              className="min-h-11 shrink-0 rounded-xl border border-stone-300 bg-white px-3 text-sm font-semibold text-stone-700 active:bg-stone-100"
+                            >
+                              Usar esta
+                            </button>
                           )}
+                          <button
+                            type="button"
+                            disabled={textRecord.id === undefined}
+                            onClick={() =>
+                              textRecord.id !== undefined &&
+                              onOpenStructuredBible(textRecord.id, 1, 1)
+                            }
+                            className="min-h-11 shrink-0 rounded-xl bg-[#1c1917] px-3.5 text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-40"
+                          >
+                            Abrir
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={
+                              confirming ? 'Confirmar eliminar copia local' : 'Eliminar copia local'
+                            }
+                            onClick={() => {
+                              if (textRecord.id === undefined) return
+                              if (confirming) void deleteInstalledText(textRecord.id)
+                              else setConfirmDeleteKey(deleteKey)
+                            }}
+                            className={`flex min-h-11 shrink-0 items-center justify-center rounded-xl px-2.5 text-sm font-semibold ${
+                              confirming
+                                ? 'bg-red-600 px-3.5 text-white active:bg-red-700'
+                                : 'text-red-600 active:bg-red-50'
+                            }`}
+                          >
+                            {confirming ? (
+                              'Confirmar'
+                            ) : (
+                              <Trash2 className="h-5 w-5" aria-hidden />
+                            )}
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+
+                {sortedBibles.length > 0 && (
+                  <ul className="mt-3 space-y-2">
+                    {sortedBibles.map((book) => {
+                      const percent =
+                        book.totalUnits > 0
+                          ? Math.round((book.currentUnit / book.totalUnits) * 100)
+                          : 0
+                      const isActive = activeBookId === book.id
+                      const deleteKey = `book-${book.id}`
+                      const confirming = confirmDeleteKey === deleteKey
+                      return (
+                        <li
+                          key={book.id}
+                          className="flex items-center gap-3 rounded-2xl bg-[#faf6ee] px-3.5 py-2.5"
+                        >
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-stone-700">
+                            {book.format === 'pdf' ? (
+                              <FileText className="h-5 w-5" />
+                            ) : (
+                              <BookOpen className="h-5 w-5" />
+                            )}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-serif text-base font-semibold text-stone-900">
+                              {book.title}
+                            </span>
+                            <span className="block truncate text-xs text-stone-500">
+                              {book.author} · {book.format === 'pdf' ? 'PDF' : 'Markdown'} · página{' '}
+                              {book.currentUnit} de {book.totalUnits} ({percent}%) · Lista offline
+                            </span>
+                          </span>
+                          {isActive ? (
+                            <span className="shrink-0 rounded-full bg-emerald-700 px-2.5 py-1.5 text-[11px] font-bold text-white">
+                              Activa
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void updateSettings({
+                                  activeBibleBookId: book.id ?? null,
+                                  activeBibleTextId: null,
+                                })
+                              }
+                              className="min-h-11 shrink-0 rounded-xl border border-stone-300 bg-white px-3 text-sm font-semibold text-stone-700 active:bg-stone-100"
+                            >
+                              Usar esta
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={book.id === undefined}
+                            onClick={() => book.id !== undefined && onOpenBook(book.id)}
+                            className="min-h-11 shrink-0 rounded-xl bg-[#1c1917] px-3.5 text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-40"
+                          >
+                            Abrir
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={
+                              confirming ? 'Confirmar eliminar copia local' : 'Eliminar copia local'
+                            }
+                            onClick={() => {
+                              if (book.id === undefined) return
+                              if (confirming) void deleteInstalledBook(book.id)
+                              else setConfirmDeleteKey(deleteKey)
+                            }}
+                            className={`flex min-h-11 shrink-0 items-center justify-center rounded-xl px-2.5 text-sm font-semibold ${
+                              confirming
+                                ? 'bg-red-600 px-3.5 text-white active:bg-red-700'
+                                : 'text-red-600 active:bg-red-50'
+                            }`}
+                          >
+                            {confirming ? (
+                              'Confirmar'
+                            ) : (
+                              <Trash2 className="h-5 w-5" aria-hidden />
+                            )}
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </>
+            )}
+          </section>
+
+          {/* Disponibles para descargar */}
+          <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
+            <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-stone-900">
+              <Download className="h-5 w-5 text-amber-700" />
+              Biblias disponibles para descargar
+            </h2>
+            <p className="mt-1 text-sm leading-relaxed text-stone-500">
+              Descarga una versión una vez (con internet) y queda guardada en este dispositivo
+              para leerla offline. Las versiones de helloao.org conservan su licencia/atribución
+              indicada en cada fila.
+            </p>
+
+            {catalogNotice && (
+              <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                {catalogNotice}
+              </p>
+            )}
+            {catalogStatus && (
+              <p
+                className={`mt-3 rounded-xl px-3 py-2 text-sm ${
+                  catalogStatusError ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-800'
+                }`}
+              >
+                {catalogStatus}
+              </p>
+            )}
+
+            <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-stone-400" />
+                <input
+                  value={catalogQuery}
+                  onChange={(e) => setCatalogQuery(e.target.value)}
+                  placeholder="Buscar versión (ej. RVR, Nueva…)"
+                  inputMode="search"
+                  aria-label="Buscar en el catálogo"
+                  className="min-h-12 w-full rounded-2xl border border-stone-200 bg-white pr-3 pl-11 text-base text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 focus:outline-none"
+                />
+              </div>
+              <select
+                value={langFilter}
+                onChange={(e) => setLangFilter(e.target.value)}
+                aria-label="Filtrar por idioma"
+                className="min-h-12 rounded-2xl border border-stone-200 bg-white px-3 text-base text-stone-900 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 focus:outline-none"
+              >
+                {languageOptions.map(([code, label]) => (
+                  <option key={code} value={code}>
+                    {label}
+                  </option>
+                ))}
+                <option value="all">Todos</option>
+              </select>
+            </div>
+
+            {catalogLoading ? (
+              <p className="mt-4 text-sm text-stone-500">Cargando el catálogo…</p>
+            ) : filteredCatalog.length === 0 ? (
+              <p className="mt-4 text-sm text-stone-500">
+                No hay versiones para ese filtro. Prueba con «Todos» o sin texto de búsqueda.
+              </p>
+            ) : (
+              <ul className="mt-4 space-y-2">
+                {filteredCatalog.map((entry) => {
+                  const installed = installedTextFor(entry)
+                  const isActiveInstalled =
+                    installed !== undefined && activeTextId === installed.id
+                  const busy = downloadingKey === entry.key
+                  return (
+                    <li
+                      key={entry.key}
+                      className="rounded-2xl bg-[#faf6ee] px-3.5 py-2.5"
+                    >
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-10 shrink-0 items-center justify-center rounded-xl bg-[#1c1917] px-2 font-serif text-[11px] font-bold text-amber-100">
+                          {entry.shortName}
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-serif text-base font-semibold text-stone-900">
-                            {book.title}
+                            {entry.name}
                           </span>
                           <span className="block truncate text-xs text-stone-500">
-                            {book.author} · {book.format === 'pdf' ? 'PDF' : 'Markdown'} · página{' '}
-                            {book.currentUnit} de {book.totalUnits} ({percent}%)
-                          </span>
-                          <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-stone-200">
-                            <span
-                              className="block h-full rounded-full bg-amber-500"
-                              style={{ width: `${percent}%` }}
-                            />
+                            {entry.languageLabel}
+                            {entry.books ? ` · ${entry.books} libros` : ''}
+                            {entry.downloadSizeKB
+                              ? ` · ~${(entry.downloadSizeKB / 1024).toFixed(1).replace('.', ',')} MB`
+                              : ''}
+                            {entry.licenseInfo ? ` · ${entry.licenseInfo}` : ''}
+                            {entry.source === 'helloao' ? ' · vía helloao.org' : ''}
                           </span>
                         </span>
-                        <ChevronRight className="h-5 w-5 shrink-0 text-stone-400" />
-                      </button>
+                        {installed && installed.id !== undefined ? (
+                          isActiveInstalled ? (
+                            <span className="shrink-0 rounded-full bg-emerald-700 px-3 py-2 text-[11px] font-bold text-white">
+                              Activa
+                            </span>
+                          ) : (
+                            <span className="flex shrink-0 items-center gap-1.5">
+                              <span className="rounded-full bg-stone-200 px-2.5 py-1.5 text-[11px] font-bold text-stone-600">
+                                Instalada
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void updateSettings({
+                                    activeBibleTextId: installed.id ?? null,
+                                    activeBibleBookId: null,
+                                  })
+                                }
+                                className="min-h-11 rounded-xl border border-stone-300 bg-white px-3 text-sm font-semibold text-stone-700 active:bg-stone-100"
+                              >
+                                Usar esta
+                              </button>
+                            </span>
+                          )
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={busy || downloadingKey !== null}
+                            onClick={() => void handleDownloadCatalog(entry)}
+                            className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-amber-100 px-3.5 text-sm font-semibold text-stone-900 active:bg-amber-200 disabled:opacity-50"
+                          >
+                            <Download className="h-5 w-5" />
+                            {busy ? 'Descargando…' : 'Descargar'}
+                          </button>
+                        )}
+                      </div>
+                      {busy && (
+                        <div className="mt-2">
+                          <div className="h-2 overflow-hidden rounded-full bg-stone-200">
+                            <div
+                              className="h-full rounded-full bg-amber-500 transition-all"
+                              style={{
+                                width: `${
+                                  downloadProgress?.fraction !== null && downloadProgress?.fraction !== undefined
+                                    ? Math.round(downloadProgress.fraction * 100)
+                                    : 35
+                                }%`,
+                              }}
+                            />
+                          </div>
+                          <p className="mt-1 text-[11px] text-stone-500">
+                            {downloadProgress?.fraction !== null &&
+                            downloadProgress?.fraction !== undefined
+                              ? `${Math.round(downloadProgress.fraction * 100)} % · ${(downloadProgress.loadedBytes / 1048576).toFixed(1).replace('.', ',')} MB`
+                              : `${((downloadProgress?.loadedBytes ?? 0) / 1048576).toFixed(1).replace('.', ',')} MB descargados…`}
+                          </p>
+                        </div>
+                      )}
                     </li>
                   )
                 })}
@@ -705,7 +1347,6 @@ export function BibleView({
 
       {subtab === 'highlights' && (
         <>
-          {/* Filtro por color */}
           <div
             className="flex flex-wrap gap-1.5"
             role="group"
@@ -785,9 +1426,7 @@ export function BibleView({
                               {highlight.versionShortName}
                             </span>
                           )}
-                          <span
-                            className="flex items-center gap-1 font-medium text-stone-500"
-                          >
+                          <span className="flex items-center gap-1 font-medium text-stone-500">
                             <span
                               className="h-2.5 w-2.5 rounded-full border border-black/10"
                               style={{ backgroundColor: HIGHLIGHT_COLORS[highlight.color].hex }}

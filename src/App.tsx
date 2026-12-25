@@ -12,6 +12,12 @@ import {
   trySendInactivityNotification,
   type ActivitySnapshot,
 } from './lib/notify'
+import {
+  AppRoleContext,
+  getStoredRole,
+  storeRole,
+  type RoleMode,
+} from './utils/roleMode'
 
 // El lector (marked + pdf.js) se carga solo al abrir un libro: arranque móvil más ligero.
 const ReaderView = lazy(() =>
@@ -34,6 +40,12 @@ export default function App() {
   const [startupActivity, setStartupActivity] = useState<ActivitySnapshot | null>(null)
   const [bibleSubtab, setBibleSubtab] = useState<BibleSubtab>('plan')
   const [bibleImportHint, setBibleImportHint] = useState(false)
+  // Rol local: 'user' por defecto; 'admin' solo en sesión (sessionStorage).
+  const [role, setRoleState] = useState<RoleMode>(() => getStoredRole())
+  const setRole = (mode: RoleMode) => {
+    storeRole(mode)
+    setRoleState(mode)
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -63,8 +75,8 @@ export default function App() {
     }
   }, [])
 
-  if (bibleReader !== null) {
-    return (
+  const content =
+    bibleReader !== null ? (
       <Suspense
         fallback={
           <div className="flex min-h-dvh items-center justify-center bg-[#1c1917] text-stone-300">
@@ -80,11 +92,7 @@ export default function App() {
           onBack={() => setBibleReader(null)}
         />
       </Suspense>
-    )
-  }
-
-  if (readerBookId !== null) {
-    return (
+    ) : readerBookId !== null ? (
       <Suspense
         fallback={
           <div className="flex min-h-dvh items-center justify-center bg-[#1c1917] text-stone-300">
@@ -94,10 +102,7 @@ export default function App() {
       >
         <ReaderView bookId={readerBookId} onBack={() => setReaderBookId(null)} />
       </Suspense>
-    )
-  }
-
-  return (
+    ) : (
     <div className="flex min-h-dvh flex-col bg-[#fafaf9] text-stone-900">
       <Header />
       <main className="mx-auto w-full max-w-md flex-1 px-4 py-5 pb-36">
@@ -138,5 +143,11 @@ export default function App() {
       <InstallPrompt />
       <BottomNav active={tab} onChange={setTab} />
     </div>
+    )
+
+  return (
+    <AppRoleContext.Provider value={{ role, isAdmin: role === 'admin', setRole }}>
+      {content}
+    </AppRoleContext.Provider>
   )
 }

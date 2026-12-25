@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import { hakhamDB, type BookCategory } from '../db/hakhamDB'
 import { useLiveQuery } from '../hooks/useLiveQuery'
+import { useRoleMode } from '../utils/roleMode'
 import {
   buildMarkdownParts,
   dailyGoal,
@@ -38,10 +39,15 @@ interface BooksViewProps {
 }
 
 export function BooksView({ onOpenBook }: BooksViewProps) {
+  const { isAdmin } = useRoleMode()
   const books = useLiveQuery(() => hakhamDB.books.orderBy('createdAt').toArray(), [])
   const [title, setTitle] = useState('')
   const [author, setAuthor] = useState('')
   const [category, setCategory] = useState<BookCategory>('book')
+
+  // Libros personales siempre se agregan como 'book' en modo usuario; el
+  // selector de categoría (Libro/Biblia) solo aparece para el administrador.
+  const effectiveCategory: BookCategory = isAdmin ? category : 'book'
   // Fecha límite por defecto: 31 de diciembre del año actual (editable/borrable).
   const [targetDate, setTargetDate] = useState<string>(() => defaultTargetDate())
   const [fileInfo, setFileInfo] = useState<string | null>(null)
@@ -120,7 +126,7 @@ export function BooksView({ onOpenBook }: BooksViewProps) {
           currentUnit: 1,
           scrollRatio: 0,
           targetDate: targetDate || null,
-          category,
+          category: effectiveCategory,
           createdAt: Date.now(),
         })
         successDetail = ` · ${Math.max(1, totalUnits)} páginas`
@@ -139,7 +145,7 @@ export function BooksView({ onOpenBook }: BooksViewProps) {
           chapters: parts.chapters,
           scrollRatio: 0,
           targetDate: targetDate || null,
-          category,
+          category: effectiveCategory,
           createdAt: Date.now(),
         })
         successDetail = ` · ${parts.totalUnits} páginas virtuales · ${parts.chapters.length} capítulos`
@@ -233,19 +239,21 @@ export function BooksView({ onOpenBook }: BooksViewProps) {
             <input id="book-author" value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="Desconocido" className={`${inputClass} mt-1.5`} />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="book-category" className={labelClass}>Categoría</label>
-              <select
-                id="book-category"
-                value={category}
-                onChange={(e) => setCategory(e.target.value as BookCategory)}
-                className={`${inputClass} mt-1.5`}
-              >
-                <option value="book">Libro</option>
-                <option value="bible">Biblia</option>
-              </select>
-            </div>
+          <div className={isAdmin ? 'grid grid-cols-2 gap-3' : ''}>
+            {isAdmin && (
+              <div>
+                <label htmlFor="book-category" className={labelClass}>Categoría</label>
+                <select
+                  id="book-category"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value as BookCategory)}
+                  className={`${inputClass} mt-1.5`}
+                >
+                  <option value="book">Libro</option>
+                  <option value="bible">Biblia</option>
+                </select>
+              </div>
+            )}
             <div>
               <label htmlFor="book-target" className={labelClass}>Fecha límite</label>
               <input

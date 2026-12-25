@@ -183,6 +183,12 @@ export function parseCompactStructuredBible(raw: unknown): ParsedStructuredBible
   return { versionId: shortName, shortName, name, booksIndex, chapters, totalVerses }
 }
 
+/** Id canónico (1–66) desde un código USFM ("GEN"→1 … "REV"→66), o null si no está en la lista. */
+export function bookIdFromUsfm(code: string): number | null {
+  const idx = USFM_CANONICAL_ORDER.indexOf(code.trim().toUpperCase())
+  return idx >= 0 ? idx + 1 : null
+}
+
 /** Parsea el texto de un archivo .json de Biblia estructurada. */
 export function parseStructuredBibleJson(text: string): ParsedStructuredBible {
   let raw: unknown

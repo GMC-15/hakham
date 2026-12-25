@@ -241,6 +241,18 @@ function normalizeSettings(raw: unknown): HakhamSettings {
       Number.isInteger(Number(raw.activeBibleTextId)) && Number(raw.activeBibleTextId) >= 1
         ? Number(raw.activeBibleTextId)
         : null,
+    activeBibleBookId:
+      Number.isInteger(Number(raw.activeBibleBookId)) && Number(raw.activeBibleBookId) >= 1
+        ? Number(raw.activeBibleBookId)
+        : null,
+    lastOpenedBookId:
+      Number.isInteger(Number(raw.lastOpenedBookId)) && Number(raw.lastOpenedBookId) >= 1
+        ? Number(raw.lastOpenedBookId)
+        : null,
+    lastOpenedAt:
+      Number.isFinite(Number(raw.lastOpenedAt)) && Number(raw.lastOpenedAt) > 0
+        ? Number(raw.lastOpenedAt)
+        : null,
     lastActiveDate: validDateOrNull(raw.lastActiveDate),
     lastBibleReadDate: validDateOrNull(raw.lastBibleReadDate),
     remindersEnabled: raw.remindersEnabled === true,

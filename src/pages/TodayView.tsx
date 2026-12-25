@@ -84,11 +84,39 @@ export function TodayView({
   const handleLeerAhora = async () => {
     const firstPassage = today ? parsePassages(today.passages)[0] : undefined
 
+    const openFileBible = async (bible: BookRecord) => {
+      if (bible.id === undefined) return
+      if (
+        bible.format === 'md' &&
+        Array.isArray(bible.chapters) &&
+        bible.chapters.length > 0 &&
+        firstPassage
+      ) {
+        const wanted = firstPassage.bookName.toLowerCase()
+        const chapter = bible.chapters.find((c) => {
+          const t = c.title.toLowerCase()
+          return t.includes(wanted) || wanted.includes(t)
+        })
+        if (chapter) {
+          await hakhamDB.books.update(bible.id, { currentUnit: chapter.page })
+        }
+      }
+      onOpenBook(bible.id)
+    }
+
     // 1) Biblia estructurada activa (settings) o, si no hay activa, la más reciente.
     const settingsRow = await hakhamDB.settings.get(1)
     let textRecord = settingsRow?.activeBibleTextId
       ? await hakhamDB.bibleTexts.get(settingsRow.activeBibleTextId)
       : undefined
+    if (!textRecord && settingsRow?.activeBibleBookId) {
+      // El usuario eligió explícitamente una Biblia MD/PDF como activa.
+      const activeFileBook = await hakhamDB.books.get(settingsRow.activeBibleBookId)
+      if (activeFileBook && activeFileBook.category === 'bible') {
+        await openFileBible(activeFileBook)
+        return
+      }
+    }
     if (!textRecord) {
       const texts = await hakhamDB.bibleTexts.toArray()
       texts.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
@@ -114,22 +142,7 @@ export function TodayView({
       onGoToMyBibles()
       return
     }
-    if (
-      bible.format === 'md' &&
-      Array.isArray(bible.chapters) &&
-      bible.chapters.length > 0 &&
-      firstPassage
-    ) {
-      const wanted = firstPassage.bookName.toLowerCase()
-      const chapter = bible.chapters.find((c) => {
-        const t = c.title.toLowerCase()
-        return t.includes(wanted) || wanted.includes(t)
-      })
-      if (chapter) {
-        await hakhamDB.books.update(bible.id, { currentUnit: chapter.page })
-      }
-    }
-    onOpenBook(bible.id)
+    await openFileBible(bible)
   }
 
   const dismissReminder = () => {
