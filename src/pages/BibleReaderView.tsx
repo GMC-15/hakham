@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import {
   ArrowLeft,
   Check,
@@ -67,6 +67,8 @@ export function BibleReaderView({
   const [chapter, setChapter] = useState<number>(initialChapter ?? 1)
   const [selection, setSelection] = useState<number[]>([])
   const [showSettings, setShowSettings] = useState(false)
+  // Modo lectura inmersivo: la cabecera se oculta sola; un toque en el contenido la alterna.
+  const [controlsVisible, setControlsVisible] = useState(true)
   const [notice, setNotice] = useState<string | null>(null)
   const [shareEntry, setShareEntry] = useState<BibleShareEntry | null>(null)
   const [toast, setToast] = useState<string | null>(null)
@@ -120,6 +122,25 @@ export function BibleReaderView({
     const timer = setTimeout(() => setToast(null), 4500)
     return () => clearTimeout(timer)
   }, [toast])
+
+  // Auto-oculta la cabecera si no se está ajustando nada (se reinicia al cambiar de capítulo/selección).
+  useEffect(() => {
+    if (!controlsVisible || showSettings) return
+    const timer = setTimeout(() => setControlsVisible(false), 3500)
+    return () => clearTimeout(timer)
+  }, [controlsVisible, showSettings, activeTextId, bookId, chapter, selectedSorted.length])
+
+  const toggleControls = () => {
+    const next = !controlsVisible
+    setControlsVisible(next)
+    if (!next) setShowSettings(false)
+  }
+
+  const handleContentTap = (e: MouseEvent) => {
+    // Tocar un versículo selecciona versículos; tocar el resto alterna la cabecera.
+    if ((e.target as HTMLElement).closest('[data-verse]')) return
+    toggleControls()
+  }
 
   // Nueva sesión de lectura al cambiar de capítulo.
   useEffect(() => {
@@ -344,6 +365,7 @@ export function BibleReaderView({
         />
       )}
 
+      {controlsVisible && (
       <header
         className="pt-safe relative z-30 shrink-0"
         style={{ backgroundColor: theme.bg, borderBottom: `1px solid ${theme.border}` }}
@@ -551,10 +573,12 @@ export function BibleReaderView({
           </div>
         )}
       </header>
+      )}
 
       <main
         ref={scrollRef}
         onScroll={handleReaderScroll}
+        onClick={handleContentTap}
         className="min-h-0 flex-1 overflow-y-auto"
       >
         <div
