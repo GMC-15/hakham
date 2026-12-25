@@ -27,6 +27,7 @@ import {
 import { parseStructuredBibleJson, type ParsedStructuredBible } from '../lib/bibleTextParser'
 import { importParsedStructuredBible } from '../lib/structuredBible'
 import { markDayManual } from '../lib/bibleAutoComplete'
+import { READING_PLANS, getReadingPlan, type ReadingPlanDef } from '../lib/readingPlans'
 import { buildMarkdownParts, defaultTargetDate } from '../lib/reading'
 import {
   fetchCatalog,
@@ -165,6 +166,9 @@ export function BibleView({
   const adminBibleFileRef = useRef<HTMLInputElement>(null)
   const [catalogTextId, setCatalogTextId] = useState<string>('')
   const [catalogEntryPreview, setCatalogEntryPreview] = useState<string | null>(null)
+  const [confirmPlanId, setConfirmPlanId] = useState<string | null>(null)
+  const [activatingPlanId, setActivatingPlanId] = useState<string | null>(null)
+  const [planCatalogStatus, setPlanCatalogStatus] = useState<string | null>(null)
 
   useEffect(() => {
     if (subtab !== 'bibles') return
@@ -197,8 +201,11 @@ export function BibleView({
   const pendingCount = (plan?.length ?? 0) - completedCount
   const total = plan?.length ?? 0
   const seededPercent = total > 0 ? Math.round((completedCount / total) * 100) : 0
-  const annualPercent = (completedCount / 365) * 100
-  const annualLabel = annualPercent.toFixed(1).replace('.', ',')
+  const annualPercent = total > 0 ? (completedCount / total) * 100 : 0
+  const annualLabel = ((completedCount / 365) * 100).toFixed(1).replace('.', ',')
+  const activePlanName = settings?.activePlanId
+    ? getReadingPlan(settings.activePlanId)?.name
+    : undefined
 
   const counts: Record<DayFilter, number> = {
     all: total,
@@ -251,10 +258,33 @@ export function BibleView({
       const text = await file.text()
       const days = parseFullYearPlanJson(text)
       const count = await importFullYearPlan(days, hakhamDB)
+      await updateSettings({ activePlanId: null })
       setStatus(`Plan completo importado: ${count} días. Tu progreso anterior se conservó.`)
     } catch (err) {
       setIsError(true)
       setStatus(err instanceof Error ? err.message : 'No se pudo importar el plan.')
+    }
+  }
+
+  const activateReadingPlan = async (def: ReadingPlanDef) => {
+    if (confirmPlanId !== def.id) {
+      setConfirmPlanId(def.id)
+      return
+    }
+    setActivatingPlanId(def.id)
+    try {
+      const days = def.generate()
+      await hakhamDB.transaction('rw', hakhamDB.biblePlan, async () => {
+        await hakhamDB.biblePlan.clear()
+        await hakhamDB.biblePlan.bulkAdd(days)
+      })
+      await updateSettings({ activePlanId: def.id })
+      setConfirmPlanId(null)
+      setPlanCatalogStatus(
+        `Plan «${def.name}» activado: ${days.length} días. Tu progreso de este plan empieza hoy. ¡Buen comienzo!`,
+      )
+    } finally {
+      setActivatingPlanId(null)
     }
   }
 
@@ -512,11 +542,13 @@ export function BibleView({
         >
           <div
             className="h-full rounded-full bg-amber-500 transition-all"
-            style={{ width: `${total >= 365 ? annualPercent : seededPercent}%` }}
+            style={{ width: `${annualPercent}%` }}
           />
         </div>
         <p className="mt-1.5 text-[11px] text-stone-400">
-          {completedCount} de 365 días del año · {pendingCount} pendientes
+          {completedCount} de {total} días {total === 365 ? 'del año' : 'del plan'} ·{' '}
+          {pendingCount} pendientes
+          {activePlanName ? ` · Plan actual: ${activePlanName}` : ''}
         </p>
       </div>
 
@@ -552,6 +584,73 @@ export function BibleView({
 
       {subtab === 'plan' && (
         <>
+          {/* Catálogo de planes de lectura (usuario): elegir reemplaza el plan actual */}
+          <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
+            <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-stone-900">
+              <BookOpen className="h-5 w-5 text-amber-700" />
+              Elige tu plan de lectura
+            </h2>
+            <p className="mt-1 text-sm leading-relaxed text-stone-500">
+              Planes anuales y mensuales según los esquemas clásicos de BiblePlan.org. Al
+              activar uno se reemplaza tu plan actual (el progreso por día empieza de cero en el
+              nuevo plan).
+            </p>
+            {planCatalogStatus && (
+              <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+                {planCatalogStatus}
+              </p>
+            )}
+            <ul className="mt-4 space-y-2">
+              {READING_PLANS.map((def) => {
+                const isActive = settings?.activePlanId === def.id
+                const confirming = confirmPlanId === def.id
+                const busy = activatingPlanId === def.id
+                return (
+                  <li
+                    key={def.id}
+                    className="flex items-start gap-3 rounded-2xl bg-[#faf6ee] px-3.5 py-3"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-serif text-base font-semibold text-stone-900">
+                          {def.name}
+                        </span>
+                        {isActive && (
+                          <span className="rounded-full bg-emerald-700 px-2 py-0.5 text-[10px] font-bold text-white">
+                            Activo
+                          </span>
+                        )}
+                      </span>
+                      <span className="block text-xs font-medium text-stone-500">
+                        {def.durationDays.toLocaleString('es-ES')} días · {def.categoryLabel}
+                      </span>
+                      <span className="mt-0.5 block line-clamp-2 text-xs leading-relaxed text-stone-500">
+                        {def.description}
+                      </span>
+                      <span className="mt-0.5 block text-[10px] text-stone-400">
+                        {def.sourceNote}
+                      </span>
+                    </span>
+                    {!isActive && (
+                      <button
+                        type="button"
+                        disabled={busy || activatingPlanId !== null}
+                        onClick={() => void activateReadingPlan(def)}
+                        className={`min-h-11 shrink-0 rounded-xl px-3.5 text-sm font-semibold disabled:opacity-50 ${
+                          confirming
+                            ? 'bg-red-600 text-white active:bg-red-700'
+                            : 'bg-amber-100 text-stone-900 active:bg-amber-200'
+                        }`}
+                      >
+                        {busy ? 'Activando…' : confirming ? 'Confirmar reemplazo' : 'Usar este plan'}
+                      </button>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+
           {isAdmin && (
             <section className="rounded-3xl border border-amber-300 bg-amber-50/60 p-5 shadow-sm">
               <div className="flex items-center justify-between gap-3">

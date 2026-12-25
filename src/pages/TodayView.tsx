@@ -267,8 +267,8 @@ export function TodayView({
         </div>
         {totalDays < 365 && (
           <p className="mt-3 text-xs leading-relaxed text-stone-400">
-            Plan inicial de {totalDays} días sembrado. Importa el JSON completo de 365 días en la
-            pestaña Biblia.
+            Tu plan actual tiene {totalDays} días. Puedes cambiarlo cuando quieras en Biblia →
+            Plan Cronológico → «Elige tu plan de lectura».
           </p>
         )}
       </section>

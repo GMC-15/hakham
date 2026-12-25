@@ -122,7 +122,7 @@ export function parseStructuredBible(raw: unknown): ParsedStructuredBible {
 
 const USFM_CANONICAL_ORDER = [
   'GEN', 'EXO', 'LEV', 'NUM', 'DEU', 'JOS', 'JDG', 'RUT', '1SA', '2SA',
-  '1KI', '2KI', '1CH', '2CH', 'EZR', 'NEH', 'EST', 'JOB', 'PSL', 'PRO',
+  '1KI', '2KI', '1CH', '2CH', 'EZR', 'NEH', 'EST', 'JOB', 'PSA', 'PRO',
   'ECC', 'SNG', 'ISA', 'JER', 'LAM', 'EZK', 'DAN', 'HOS', 'JOL', 'AMO',
   'OBA', 'JON', 'MIC', 'NAM', 'HAB', 'ZEP', 'HAG', 'ZEC', 'MAL', 'MAT',
   'MRK', 'LUK', 'JHN', 'ACT', 'ROM', '1CO', '2CO', 'GAL', 'EPH', 'PHP',
@@ -183,9 +183,18 @@ export function parseCompactStructuredBible(raw: unknown): ParsedStructuredBible
   return { versionId: shortName, shortName, name, booksIndex, chapters, totalVerses }
 }
 
+const USFM_ALIASES: Record<string, number> = {
+  // Salmos aparece como PSA (YouVersion/compacto), PSL o PSM según la fuente.
+  PSA: 19,
+  PSL: 19,
+  PSM: 19,
+}
+
 /** Id canónico (1–66) desde un código USFM ("GEN"→1 … "REV"→66), o null si no está en la lista. */
 export function bookIdFromUsfm(code: string): number | null {
-  const idx = USFM_CANONICAL_ORDER.indexOf(code.trim().toUpperCase())
+  const normalized = code.trim().toUpperCase()
+  if (USFM_ALIASES[normalized]) return USFM_ALIASES[normalized]
+  const idx = USFM_CANONICAL_ORDER.indexOf(normalized)
   return idx >= 0 ? idx + 1 : null
 }
 

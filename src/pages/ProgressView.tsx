@@ -75,8 +75,7 @@ export function ProgressView() {
   const completed = plan.filter((d) => d.completed)
   const streak = computeStreak(plan)
   const total = plan.length
-  const annualPercent = (completed.length / 365) * 100
-  const seededPercent = total > 0 ? Math.round((completed.length / total) * 100) : 0
+  const annualPercent = total > 0 ? (completed.length / total) * 100 : 0
   // La meta anual cuenta SOLO libros personales; las Biblias nunca suman aquí.
   const personalBooks = books.filter((b) => b.category === 'book')
   const finishedBooks = personalBooks.filter(
@@ -101,7 +100,7 @@ export function ProgressView() {
       Icon: CalendarCheck,
       label: '% Año Bíblico',
       value: formatPercent(annualPercent),
-      hint: `${completed.length} de 365 días`,
+      hint: `${completed.length} de ${total} días`,
     },
     {
       Icon: Flame,
@@ -292,11 +291,8 @@ export function ProgressView() {
           </span>
         </div>
         <p className="mt-1 text-sm text-stone-500">
-          {completed.length} de 365 días completados
-          {total < 365
-            ? ` · plan cargado: ${total} días (${seededPercent} % de lo cargado)`
-            : ''}
-          .
+          {completed.length} de {total} días completados
+          {total === 365 ? ' del año' : ' del plan'}.
         </p>
         <div
           className="mt-3 h-2.5 overflow-hidden rounded-full bg-stone-200"
@@ -308,7 +304,7 @@ export function ProgressView() {
         >
           <div
             className="h-full rounded-full bg-amber-500 transition-all"
-            style={{ width: `${total >= 365 ? annualPercent : seededPercent}%` }}
+            style={{ width: `${annualPercent}%` }}
           />
         </div>
         <div

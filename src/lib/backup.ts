@@ -245,6 +245,10 @@ function normalizeSettings(raw: unknown): HakhamSettings {
       Number.isInteger(Number(raw.activeBibleBookId)) && Number(raw.activeBibleBookId) >= 1
         ? Number(raw.activeBibleBookId)
         : null,
+    activePlanId:
+      typeof raw.activePlanId === 'string' && raw.activePlanId.trim().length <= 60
+        ? raw.activePlanId.trim()
+        : null,
     lastOpenedBookId:
       Number.isInteger(Number(raw.lastOpenedBookId)) && Number(raw.lastOpenedBookId) >= 1
         ? Number(raw.lastOpenedBookId)

@@ -142,6 +142,8 @@ export interface HakhamSettings {
   activeBibleTextId?: number | null
   /** Biblia MD/PDF activa (id en books, categoría 'bible'), si el usuario eligió una. */
   activeBibleBookId?: number | null
+  /** Plan de lectura activo del catálogo (readingPlans); null = inicial/personalizado. */
+  activePlanId?: string | null
   /** Último día de apertura de la app (local YYYY-MM-DD). */
   lastActiveDate?: string | null
   /** Último día con lectura bíblica completada (local YYYY-MM-DD). */
@@ -228,7 +230,78 @@ export const hakhamDB = new HakhamDB()
  * - carga los primeros 30 días del plan cronológico si la tabla está vacía.
  * El plan completo de 365 días se importa desde BibliaView (JSON).
  */
+/**
+ * Reparación única de datos: versiones importadas antes de la corrección del
+ * mapa USFM guardaron Salmos con bookId 67 (deuterocanónico) en vez de 19.
+ * Se remapean capítulos, resaltados y progreso de ese libro a 19 sin borrar
+ * ningún otro dato. Idempotente.
+ */
+async function repairPsalmsBookId(): Promise<void> {
+  const texts = await hakhamDB.bibleTexts.toArray()
+  for (const text of texts) {
+    if (text.id === undefined) continue
+    const salmosEntry = text.booksIndex.find(
+      (b) => b.bookId === 67 && /salmo/i.test(b.bookName),
+    )
+    if (!salmosEntry) continue
+    const textId = text.id
+    await hakhamDB.transaction(
+      'rw',
+      [
+        hakhamDB.bibleTexts,
+        hakhamDB.bibleChapters,
+        hakhamDB.bibleHighlights,
+        hakhamDB.bibleReadProgress,
+      ],
+      async () => {
+        const chapters = await hakhamDB.bibleChapters
+          .where('textId')
+          .equals(textId)
+          .filter((c) => c.bookId === 67)
+          .toArray()
+        for (const chapter of chapters) {
+          await hakhamDB.bibleChapters.delete(chapter.id)
+          await hakhamDB.bibleChapters.put({
+            ...chapter,
+            id: `${textId}:19:${chapter.chapter}`,
+            bookId: 19,
+          })
+        }
+        const highlights = await hakhamDB.bibleHighlights
+          .where('bookId')
+          .equals(67)
+          .filter((h) => /salmo/i.test(h.bookName))
+          .toArray()
+        for (const h of highlights) {
+          if (h.id !== undefined) {
+            await hakhamDB.bibleHighlights.update(h.id, { bookId: 19 })
+          }
+        }
+        const progress = await hakhamDB.bibleReadProgress
+          .where('bookId')
+          .equals(67)
+          .filter((p) => p.textId === textId)
+          .toArray()
+        for (const p of progress) {
+          await hakhamDB.bibleReadProgress.delete(p.id)
+          await hakhamDB.bibleReadProgress.put({
+            ...p,
+            id: `${textId}:19:${p.chapter}`,
+            bookId: 19,
+          })
+        }
+        await hakhamDB.bibleTexts.update(textId, {
+          booksIndex: text.booksIndex.map((b) =>
+            b.bookId === 67 && /salmo/i.test(b.bookName) ? { ...b, bookId: 19 } : b,
+          ),
+        })
+      },
+    )
+  }
+}
+
 export async function ensureSeeded(): Promise<void> {
+  await repairPsalmsBookId().catch(() => undefined)
   const settingsCount = await hakhamDB.settings.count()
   if (settingsCount === 0) {
     await hakhamDB.settings.put({ ...DEFAULT_SETTINGS })
