@@ -120,6 +120,69 @@ export function parseStructuredBible(raw: unknown): ParsedStructuredBible {
   return { versionId: shortName, shortName, name, booksIndex, chapters, totalVerses }
 }
 
+const USFM_CANONICAL_ORDER = [
+  'GEN', 'EXO', 'LEV', 'NUM', 'DEU', 'JOS', 'JDG', 'RUT', '1SA', '2SA',
+  '1KI', '2KI', '1CH', '2CH', 'EZR', 'NEH', 'EST', 'JOB', 'PSL', 'PRO',
+  'ECC', 'SNG', 'ISA', 'JER', 'LAM', 'EZK', 'DAN', 'HOS', 'JOL', 'AMO',
+  'OBA', 'JON', 'MIC', 'NAM', 'HAB', 'ZEP', 'HAG', 'ZEC', 'MAL', 'MAT',
+  'MRK', 'LUK', 'JHN', 'ACT', 'ROM', '1CO', '2CO', 'GAL', 'EPH', 'PHP',
+  'COL', '1TH', '2TH', '1TI', '2TI', 'TIT', 'PHM', 'HEB', 'JAS', '1PE',
+  '2PE', '1JN', '2JN', '3JN', 'JUD', 'REV',
+]
+
+/**
+ * Parsea el formato compacto incluido en la app (`public/bibles/*.json.gz`):
+ * `{ v: "RVR1960", n: "Biblia Reina Valera 1960", b: [[nombre, "GEN", [[versículos…], …]], …] }`.
+ * El `bookId` sale del código USFM (canónico 1–66); los libros extra
+ * (deuterocanónicos de DHH/TLAI) reciben ids 67+ en orden de aparición.
+ */
+export function parseCompactStructuredBible(raw: unknown): ParsedStructuredBible {
+  if (!isRecord(raw) || !Array.isArray(raw.b)) {
+    throw new Error('El archivo de Biblia incluida no tiene el formato esperado.')
+  }
+  const shortName = typeof raw.v === 'string' && raw.v.trim() ? raw.v.trim() : 'BIBLIA'
+  const name = typeof raw.n === 'string' && raw.n.trim() ? raw.n.trim() : shortName
+
+  const codeToBookId = new Map<string, number>(
+    USFM_CANONICAL_ORDER.map((code, i) => [code, i + 1]),
+  )
+  let nextExtraBookId = 67
+  const booksIndex: BibleTextRecord['booksIndex'] = []
+  const chapters: ParsedStructuredBible['chapters'] = []
+  let totalVerses = 0
+
+  for (const entry of raw.b) {
+    if (!Array.isArray(entry)) continue
+    const bookName = String(entry[0] ?? '').trim()
+    const code = String(entry[1] ?? '').trim().toUpperCase()
+    const chaptersRaw = Array.isArray(entry[2]) ? entry[2] : []
+    if (!bookName || chaptersRaw.length === 0) continue
+
+    let bookId = code ? codeToBookId.get(code) : undefined
+    if (bookId === undefined) {
+      bookId = nextExtraBookId++
+      if (code) codeToBookId.set(code, bookId)
+    }
+
+    let chapterCount = 0
+    chaptersRaw.forEach((versesRaw, chapterIndex) => {
+      if (!Array.isArray(versesRaw)) return
+      const verses = versesRaw.map((v) => String(v ?? ''))
+      const nonEmpty = verses.filter(Boolean).length
+      if (nonEmpty === 0) return
+      totalVerses += nonEmpty
+      chapterCount += 1
+      chapters.push({ bookId, bookName, chapter: chapterIndex + 1, verses })
+    })
+    if (chapterCount > 0) booksIndex.push({ bookId, bookName, chapters: chapterCount })
+  }
+
+  if (totalVerses === 0) {
+    throw new Error('La Biblia incluida no contiene versículos legibles.')
+  }
+  return { versionId: shortName, shortName, name, booksIndex, chapters, totalVerses }
+}
+
 /** Parsea el texto de un archivo .json de Biblia estructurada. */
 export function parseStructuredBibleJson(text: string): ParsedStructuredBible {
   let raw: unknown

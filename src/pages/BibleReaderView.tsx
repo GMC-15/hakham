@@ -56,7 +56,9 @@ export function BibleReaderView({
   initialChapter,
   onBack,
 }: BibleReaderViewProps) {
-  const text = useLiveQuery(() => hakhamDB.bibleTexts.get(textId), [textId])
+  const [activeTextId, setActiveTextId] = useState(textId)
+  const allTexts = useLiveQuery(() => hakhamDB.bibleTexts.toArray(), [])
+  const text = useLiveQuery(() => hakhamDB.bibleTexts.get(activeTextId), [activeTextId])
   const settings = useLiveQuery(() => hakhamDB.settings.get(1), [])
   const effective: HakhamSettings = settings ?? DEFAULT_SETTINGS
   const theme = THEMES[effective.theme]
@@ -76,8 +78,8 @@ export function BibleReaderView({
   const completeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const chapterRecord = useLiveQuery(
-    () => hakhamDB.bibleChapters.get(`${textId}:${bookId}:${chapter}`),
-    [textId, bookId, chapter],
+    () => hakhamDB.bibleChapters.get(`${activeTextId}:${bookId}:${chapter}`),
+    [activeTextId, bookId, chapter],
   )
   const highlights = useLiveQuery(
     () =>
@@ -108,10 +110,10 @@ export function BibleReaderView({
 
   // Esta versión queda como Biblia activa para "Leer ahora" en Hoy.
   useEffect(() => {
-    if (settings && settings.activeBibleTextId !== textId) {
-      void updateSettings({ activeBibleTextId: textId })
+    if (settings && settings.activeBibleTextId !== activeTextId) {
+      void updateSettings({ activeBibleTextId: activeTextId })
     }
-  }, [settings, textId])
+  }, [settings, activeTextId])
 
   useEffect(() => {
     if (!toast) return
@@ -128,7 +130,7 @@ export function BibleReaderView({
       clearTimeout(completeTimerRef.current)
       completeTimerRef.current = null
     }
-  }, [textId, bookId, chapter])
+  }, [activeTextId, bookId, chapter])
 
   useEffect(() => {
     return () => {
@@ -169,8 +171,8 @@ export function BibleReaderView({
     const allVerses = verses
       .map((_, i) => i + 1)
       .filter((n) => Boolean(verses[n - 1]))
-    await saveChapterProgress(textId, bookId, chapter, allVerses)
-    const marked = await evaluateBibleAutoComplete(textId)
+    await saveChapterProgress(activeTextId, bookId, chapter, allVerses)
+    const marked = await evaluateBibleAutoComplete(activeTextId)
     if (marked.length > 0) {
       const labels = marked.map((d) => d.dateLabel)
       setToast(
@@ -378,9 +380,39 @@ export function BibleReaderView({
         </div>
 
         <div
-          className="mx-auto grid w-full max-w-md grid-cols-[1fr_auto] gap-2 px-4 pt-1 pb-3"
+          className="mx-auto w-full max-w-md space-y-2 px-4 pt-1 pb-3"
           style={{ borderTop: `1px solid ${theme.border}` }}
         >
+          <label className="sr-only" htmlFor="bible-version-select">Versión de la Biblia</label>
+          <select
+            id="bible-version-select"
+            value={activeTextId}
+            onChange={(e) => {
+              const nextId = Number(e.target.value)
+              const nextText = (allTexts ?? []).find((t) => t.id === nextId)
+              setActiveTextId(nextId)
+              setSelection([])
+              if (nextText) {
+                const book = nextText.booksIndex.find((b) => b.bookId === bookId)
+                if (!book) {
+                  setBookId(1)
+                  setChapter(1)
+                } else if (chapter > book.chapters) {
+                  setChapter(book.chapters)
+                }
+              }
+              scrollRef.current?.scrollTo({ top: 0 })
+            }}
+            className="min-h-11 w-full rounded-xl border px-3 text-base font-medium"
+            style={{ backgroundColor: theme.bg, color: theme.color, borderColor: theme.border }}
+          >
+            {(allTexts ?? []).map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.shortName} · {t.name}
+              </option>
+            ))}
+          </select>
+          <div className="grid grid-cols-[1fr_auto] gap-2">
           <label className="sr-only" htmlFor="bible-book-select">Libro</label>
           <select
             id="bible-book-select"
@@ -416,6 +448,7 @@ export function BibleReaderView({
               </option>
             ))}
           </select>
+          </div>
         </div>
 
         {showSettings && (

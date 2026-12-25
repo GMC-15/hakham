@@ -12,13 +12,19 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { hakhamDB, type BiblePlanDay, type HighlightColor } from '../db/hakhamDB'
+import {
+  hakhamDB,
+  updateSettings,
+  type BiblePlanDay,
+  type HighlightColor,
+} from '../db/hakhamDB'
 import {
   importFullYearPlan,
   parseFullYearPlanJson,
 } from '../data/chronologicalPlan'
 import { importStructuredBibleJson } from '../lib/structuredBible'
 import { markDayManual } from '../lib/bibleAutoComplete'
+import { BUNDLED_BIBLES, downloadBundledBible } from '../lib/bundledBibles'
 import {
   HIGHLIGHT_COLORS,
   HIGHLIGHT_COLOR_LIST,
@@ -112,6 +118,9 @@ export function BibleView({
   const [structuredStatus, setStructuredStatus] = useState<string | null>(null)
   const [structuredError, setStructuredError] = useState(false)
   const [structuredBusy, setStructuredBusy] = useState(false)
+  const [downloadingShort, setDownloadingShort] = useState<string | null>(null)
+  const [bundledStatus, setBundledStatus] = useState<string | null>(null)
+  const [bundledError, setBundledError] = useState(false)
   const [colorFilter, setColorFilter] = useState<ColorFilter>('all')
   const [confirmDeleteHighlightId, setConfirmDeleteHighlightId] = useState<number | null>(null)
   const [shareEntry, setShareEntry] = useState<BibleShareEntry | null>(null)
@@ -198,6 +207,26 @@ export function BibleView({
       )
     } finally {
       setStructuredBusy(false)
+    }
+  }
+
+  const handleDownloadBundled = async (shortName: string) => {
+    setDownloadingShort(shortName)
+    setBundledError(false)
+    setBundledStatus(null)
+    try {
+      const result = await downloadBundledBible(shortName)
+      await updateSettings({ activeBibleTextId: result.textId })
+      setBundledStatus(
+        `${result.name} (${result.shortName}) descargada y guardada en este dispositivo. Es tu versión activa para «Leer ahora»; ábrela cuando quieras.`,
+      )
+    } catch (err) {
+      setBundledError(true)
+      setBundledStatus(
+        err instanceof Error ? err.message : 'No se pudo descargar la versión.',
+      )
+    } finally {
+      setDownloadingShort(null)
     }
   }
 
@@ -437,8 +466,9 @@ export function BibleView({
           {importHint && (
             <div className="flex items-start gap-3 rounded-3xl border border-amber-200 bg-amber-50 p-4">
               <p className="flex-1 text-sm leading-relaxed text-amber-950">
-                Para leer el pasaje de hoy primero importa o elige una Biblia: abajo puedes
-                importar una versión estructurada (JSON) o subir una .md/.pdf desde Libros.
+                Para leer el pasaje de hoy primero elige una Biblia: abajo puedes descargar una
+                de las versiones incluidas, importar una estructurada (JSON) o subir una
+                .md/.pdf desde Libros.
               </p>
               <button
                 type="button"
@@ -450,6 +480,71 @@ export function BibleView({
               </button>
             </div>
           )}
+
+          {/* Versiones incluidas en el paquete: descarga bajo demanda a IndexedDB */}
+          <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
+            <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-stone-900">
+              <BookOpen className="h-5 w-5 text-amber-700" />
+              Versiones incluidas
+            </h2>
+            <p className="mt-1 text-sm leading-relaxed text-stone-500">
+              {BUNDLED_BIBLES.length} traducciones en español listas para descargar una vez
+              (~1,3 MB) y leer siempre sin conexión. La que descargues queda como tu versión
+              activa para «Leer ahora» y podrás cambiar entre versiones dentro del lector.
+            </p>
+            {bundledStatus && (
+              <p
+                className={`mt-3 rounded-xl px-3 py-2 text-sm ${
+                  bundledError ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-800'
+                }`}
+              >
+                {bundledStatus}
+              </p>
+            )}
+            <ul className="mt-4 space-y-2">
+              {BUNDLED_BIBLES.map((info) => {
+                const imported = sortedTexts.find((t) => t.versionId === info.shortName)
+                const busy = downloadingShort === info.shortName
+                return (
+                  <li
+                    key={info.shortName}
+                    className="flex items-center gap-3 rounded-2xl bg-[#faf6ee] px-3.5 py-2.5"
+                  >
+                    <span className="flex h-10 shrink-0 items-center justify-center rounded-xl bg-[#1c1917] px-2 font-serif text-[11px] font-bold text-amber-100">
+                      {info.shortName}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-serif text-base font-semibold text-stone-900">
+                        {info.name}
+                      </span>
+                      <span className="block truncate text-xs text-stone-500">
+                        {info.books} libros · ~{(info.sizeKB / 1024).toFixed(1).replace('.', ',')} MB ·{' '}
+                        {imported ? 'guardada en este dispositivo' : 'no descargada'}
+                      </span>
+                    </span>
+                    {imported && imported.id !== undefined ? (
+                      <button
+                        type="button"
+                        onClick={() => onOpenStructuredBible(imported.id as number, 1, 1)}
+                        className="min-h-11 shrink-0 rounded-xl bg-[#1c1917] px-4 text-sm font-semibold text-white active:bg-stone-800"
+                      >
+                        Abrir
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busy || downloadingShort !== null}
+                        onClick={() => void handleDownloadBundled(info.shortName)}
+                        className="min-h-11 shrink-0 rounded-xl bg-amber-100 px-4 text-sm font-semibold text-stone-900 active:bg-amber-200 disabled:opacity-50"
+                      >
+                        {busy ? 'Descargando…' : 'Descargar'}
+                      </button>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
 
           {/* Importar Biblia estructurada (JSON tipo YouVersion) */}
           <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">

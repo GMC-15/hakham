@@ -1,5 +1,8 @@
 import { hakhamDB, type BibleChapterRecord } from '../db/hakhamDB'
-import { parseStructuredBibleJson } from './bibleTextParser'
+import {
+  parseStructuredBibleJson,
+  type ParsedStructuredBible,
+} from './bibleTextParser'
 
 export interface ImportStructuredResult {
   textId: number
@@ -12,14 +15,13 @@ export interface ImportStructuredResult {
 }
 
 /**
- * Importa una Biblia estructurada (JSON tipo YouVersion) a IndexedDB.
- * Si la misma versión (`local_abbreviation`) ya existía, se reemplaza su texto
- * conservando los resaltados (están indexados por libro canónico, no por edición).
+ * Importa una Biblia estructurada ya parseada a IndexedDB.
+ * Si la misma versión ya existía, se reemplaza su texto conservando los
+ * resaltados (están indexados por libro canónico, no por edición).
  */
-export async function importStructuredBibleJson(
-  fileText: string,
+export async function importParsedStructuredBible(
+  parsed: ParsedStructuredBible,
 ): Promise<ImportStructuredResult> {
-  const parsed = parseStructuredBibleJson(fileText)
 
   return hakhamDB.transaction(
     'rw',
@@ -70,4 +72,11 @@ export async function importStructuredBibleJson(
       }
     },
   )
+}
+
+/** Importa una Biblia estructurada (JSON tipo YouVersion) desde su texto. */
+export async function importStructuredBibleJson(
+  fileText: string,
+): Promise<ImportStructuredResult> {
+  return importParsedStructuredBible(parseStructuredBibleJson(fileText))
 }
