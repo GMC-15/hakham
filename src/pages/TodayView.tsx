@@ -182,7 +182,7 @@ export function TodayView({
             <button
               type="button"
               onClick={() => void handleLeerAhora()}
-              className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#1c1917] text-sm font-semibold text-white active:bg-stone-800"
+              className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#1A1513] text-sm font-semibold text-white active:bg-stone-800"
             >
               <BookOpen className="h-5 w-5" />
               Leer ahora
@@ -374,7 +374,7 @@ export function TodayView({
             <button
               type="button"
               onClick={() => onNavigate('books')}
-              className="mt-4 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#1c1917] text-base font-semibold text-white active:bg-stone-800"
+              className="mt-4 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#1A1513] text-base font-semibold text-white active:bg-stone-800"
             >
               Ir a Libros
               <ArrowRight className="h-6 w-6" />

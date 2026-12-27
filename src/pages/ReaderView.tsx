@@ -31,8 +31,8 @@ const THEMES: Record<
   ReaderTheme,
   { label: string; bg: string; color: string; border: string }
 > = {
-  light: { label: 'Blanco', bg: '#ffffff', color: '#1c1917', border: '#e7e5e4' },
-  sepia: { label: 'Sepia', bg: '#f4ecd8', color: '#44403c', border: '#e5d9bd' },
+  light: { label: 'Blanco', bg: '#ffffff', color: '#1A1513', border: '#e7e5e4' },
+  sepia: { label: 'Sepia', bg: '#EFE5D3', color: '#44403c', border: '#e5d9bd' },
   charcoal: { label: 'Carbón', bg: '#222222', color: '#d4d4d4', border: '#3f3f46' },
   oled: { label: 'OLED', bg: '#000000', color: '#a3a3a3', border: '#27272a' },
 }
@@ -514,7 +514,7 @@ export function ReaderView({ bookId, onBack }: ReaderViewProps) {
 
   const fontFamily =
     effective.fontFamily === 'serif'
-      ? 'Georgia, "Times New Roman", serif'
+      ? 'Merriweather, Georgia, "Times New Roman", serif'
       : 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
 
   // Capítulo actual: el último encabezado en una página <= actual.
@@ -528,7 +528,7 @@ export function ReaderView({ bookId, onBack }: ReaderViewProps) {
 
   if (!book) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-[#1c1917] text-stone-300">
+      <div className="flex min-h-dvh items-center justify-center bg-[#1A1513] text-stone-300">
         <p className="text-base">Cargando el libro…</p>
       </div>
     )

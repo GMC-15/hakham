@@ -53,7 +53,7 @@ export function InstallPrompt() {
       style={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}
       role="note"
     >
-      <div className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl border border-stone-700 bg-[#1c1917]/95 p-3 pr-2 text-stone-100 shadow-xl backdrop-blur">
+      <div className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl border border-stone-700 bg-[#1A1513]/95 p-3 pr-2 text-stone-100 shadow-xl backdrop-blur">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-stone-900">
           <Share className="h-5 w-5" />
         </span>

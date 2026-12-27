@@ -24,8 +24,8 @@ const CARD_THEMES: Record<
   ReaderTheme,
   { label: string; bg: string; text: string; muted: string; accent: string }
 > = {
-  light: { label: 'Blanco', bg: '#ffffff', text: '#1c1917', muted: 'rgba(28,25,23,0.55)', accent: '#d97706' },
-  sepia: { label: 'Sepia', bg: '#f4ecd8', text: '#44403c', muted: 'rgba(68,64,60,0.55)', accent: '#d97706' },
+  light: { label: 'Blanco', bg: '#ffffff', text: '#1A1513', muted: 'rgba(28,25,23,0.55)', accent: '#d97706' },
+  sepia: { label: 'Sepia', bg: '#EFE5D3', text: '#44403c', muted: 'rgba(68,64,60,0.55)', accent: '#d97706' },
   charcoal: { label: 'Carbón', bg: '#222222', text: '#d4d4d4', muted: 'rgba(212,212,212,0.55)', accent: '#f59e0b' },
   oled: { label: 'OLED', bg: '#000000', text: '#a3a3a3', muted: 'rgba(163,163,163,0.55)', accent: '#f59e0b' },
 }
@@ -63,7 +63,7 @@ function fitCardText(
   let fontSize = Math.round(width * 0.052)
   let lines: string[] = []
   for (;;) {
-    ctx.font = `600 ${fontSize}px Georgia, "Times New Roman", serif`
+    ctx.font = `600 ${fontSize}px Merriweather, Georgia, "Times New Roman", serif`
     lines = wrapText(ctx, text, maxWidth)
     const blockHeight = lines.length * fontSize * 1.35
     if (blockHeight <= maxTextHeight || fontSize <= 30) {
@@ -96,18 +96,35 @@ function drawShareCard(
   ctx.fillStyle = theme.bg
   ctx.fillRect(0, 0, width, height)
 
+  // Marco decorativo de marca (doble línea, como el manual de línea gráfica)
+  ctx.strokeStyle = theme.accent
+  ctx.globalAlpha = 0.55
+  ctx.lineWidth = 3
+  ctx.strokeRect(36, 36, width - 72, height - 72)
+  ctx.globalAlpha = 0.32
+  ctx.lineWidth = 1.5
+  ctx.strokeRect(48, 48, width - 96, height - 96)
+  ctx.globalAlpha = 1
+
   const { lines, fontSize, tooLong } = fitCardText(ctx, opts.text, width, height)
   const lineHeight = fontSize * 1.35
   const blockHeight = lines.length * lineHeight
 
+  // Monograma de marca sobre la cita
+  ctx.fillStyle = theme.accent
+  ctx.font = `900 ${Math.round(width * 0.07)}px Merriweather, Georgia, "Times New Roman", serif`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText('H', width / 2, height * 0.105)
+
   // Ornamento superior
   ctx.fillStyle = theme.accent
   const ruleWidth = width * 0.12
-  ctx.fillRect((width - ruleWidth) / 2, height * 0.15, ruleWidth, 6)
+  ctx.fillRect((width - ruleWidth) / 2, height * 0.155, ruleWidth, 6)
 
   // Cita centrada
   ctx.fillStyle = theme.text
-  ctx.font = `600 ${fontSize}px Georgia, "Times New Roman", serif`
+  ctx.font = `600 ${fontSize}px Merriweather, Georgia, "Times New Roman", serif`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   const centerY = height * 0.46
@@ -125,7 +142,7 @@ function drawShareCard(
   // Pie discreto: versión + firma
   const footerParts = [
     opts.includeVersion && opts.versionShortName ? opts.versionShortName : '',
-    opts.includeSignature ? 'Hakham' : '',
+    opts.includeSignature ? 'Hakham · Sabiduría Diaria' : '',
   ].filter(Boolean)
   if (footerParts.length > 0) {
     ctx.fillStyle = theme.muted
@@ -329,7 +346,7 @@ export function BibleShareModal({ entry, onClose, initialTheme }: BibleShareModa
 
   const tabButtonClass = (active: boolean) =>
     `min-h-11 flex-1 rounded-xl px-3 text-sm font-semibold transition-colors ${
-      active ? 'bg-[#1c1917] text-white' : 'text-stone-500 active:bg-stone-100'
+      active ? 'bg-[#1A1513] text-white' : 'text-stone-500 active:bg-stone-100'
     }`
 
   return (
@@ -407,7 +424,7 @@ export function BibleShareModal({ entry, onClose, initialTheme }: BibleShareModa
                   type="button"
                   disabled={!hasText}
                   onClick={() => void handleShareText()}
-                  className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#1c1917] text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-40"
+                  className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#1A1513] text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-40"
                 >
                   <Share2 className="h-5 w-5" />
                   Compartir
@@ -468,7 +485,7 @@ export function BibleShareModal({ entry, onClose, initialTheme }: BibleShareModa
                 <button
                   type="button"
                   onClick={() => void handleShareImage()}
-                  className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#1c1917] text-sm font-semibold text-white active:bg-stone-800"
+                  className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#1A1513] text-sm font-semibold text-white active:bg-stone-800"
                 >
                   <Share2 className="h-5 w-5" />
                   Compartir imagen

@@ -381,7 +381,7 @@ export function ProgressView() {
             type="button"
             disabled={backupBusy}
             onClick={() => void handleExport()}
-            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-[#1c1917] px-4 text-base font-semibold text-white active:bg-stone-800 disabled:opacity-50"
+            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-[#1A1513] px-4 text-base font-semibold text-white active:bg-stone-800 disabled:opacity-50"
           >
             <Download className="h-6 w-6" />
             Exportar respaldo (.json)
@@ -429,7 +429,7 @@ export function ProgressView() {
                 type="button"
                 disabled={backupBusy}
                 onClick={() => void handleRestore()}
-                className="min-h-11 flex-1 rounded-xl bg-[#1c1917] px-4 text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-50"
+                className="min-h-11 flex-1 rounded-xl bg-[#1A1513] px-4 text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-50"
               >
                 Sí, restaurar respaldo
               </button>
@@ -502,7 +502,7 @@ export function ProgressView() {
                   type="button"
                   disabled={pinConfigured && !pinValue}
                   onClick={() => void handleActivateAdmin()}
-                  className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#1c1917] px-4 text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-40"
+                  className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#1A1513] px-4 text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-40"
                 >
                   <Lock className="h-4 w-4" />
                   Activar

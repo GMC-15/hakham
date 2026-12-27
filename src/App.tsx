@@ -79,7 +79,7 @@ export default function App() {
     bibleReader !== null ? (
       <Suspense
         fallback={
-          <div className="flex min-h-dvh items-center justify-center bg-[#1c1917] text-stone-300">
+          <div className="flex min-h-dvh items-center justify-center bg-[#1A1513] text-stone-300">
             <p className="text-base">Cargando la Biblia…</p>
           </div>
         }
@@ -95,7 +95,7 @@ export default function App() {
     ) : readerBookId !== null ? (
       <Suspense
         fallback={
-          <div className="flex min-h-dvh items-center justify-center bg-[#1c1917] text-stone-300">
+          <div className="flex min-h-dvh items-center justify-center bg-[#1A1513] text-stone-300">
             <p className="text-base">Cargando el lector…</p>
           </div>
         }
@@ -103,7 +103,7 @@ export default function App() {
         <ReaderView bookId={readerBookId} onBack={() => setReaderBookId(null)} />
       </Suspense>
     ) : (
-    <div className="flex min-h-dvh flex-col bg-[#fafaf9] text-stone-900">
+    <div className="flex min-h-dvh flex-col bg-[#F9F6F0] text-stone-900">
       <Header />
       <main className="mx-auto w-full max-w-md flex-1 px-4 py-5 pb-36">
         {!ready ? (

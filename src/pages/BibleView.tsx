@@ -87,7 +87,7 @@ function DayNotesEditor({ day }: { day: BiblePlanDay }) {
       <button
         type="button"
         onClick={() => void save()}
-        className="mt-2 min-h-11 rounded-xl bg-[#1c1917] px-5 text-sm font-semibold text-white active:bg-stone-800"
+        className="mt-2 min-h-11 rounded-xl bg-[#1A1513] px-5 text-sm font-semibold text-white active:bg-stone-800"
       >
         {saved ? 'Guardado' : 'Guardar notas'}
       </button>
@@ -548,7 +548,7 @@ export function BibleView({
               onClick={() => setSubtab(id)}
               className={`min-h-12 rounded-xl px-1.5 text-[13px] leading-tight font-semibold transition-colors ${
                 active
-                  ? 'bg-[#1c1917] text-white'
+                  ? 'bg-[#1A1513] text-white'
                   : 'text-stone-500 active:bg-stone-100 active:text-stone-900'
               }`}
             >
@@ -651,7 +651,7 @@ export function BibleView({
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
-                className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#1c1917] px-4 text-sm font-semibold text-white active:bg-stone-800"
+                className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#1A1513] px-4 text-sm font-semibold text-white active:bg-stone-800"
               >
                 <FileUp className="h-5 w-5" />
                 Importar mi plan cronológico (JSON)
@@ -695,7 +695,7 @@ export function BibleView({
                     aria-pressed={active}
                     className={`min-h-11 rounded-xl px-2 text-sm font-semibold transition-colors ${
                       active
-                        ? 'bg-[#1c1917] text-white'
+                        ? 'bg-[#1A1513] text-white'
                         : 'text-stone-500 active:bg-stone-100 active:text-stone-900'
                     }`}
                   >
@@ -838,7 +838,7 @@ export function BibleView({
                   type="button"
                   disabled={structuredBusy}
                   onClick={() => structuredFileRef.current?.click()}
-                  className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#1c1917] px-4 text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-50"
+                  className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#1A1513] px-4 text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-50"
                 >
                   <FileUp className="h-5 w-5" />
                   {structuredBusy ? 'Procesando…' : 'Elegir archivo JSON estructurado'}
@@ -883,7 +883,7 @@ export function BibleView({
                         type="button"
                         disabled={structuredBusy}
                         onClick={() => void confirmStructuredImport()}
-                        className="min-h-11 flex-1 rounded-xl bg-[#1c1917] px-4 text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-50"
+                        className="min-h-11 flex-1 rounded-xl bg-[#1A1513] px-4 text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-50"
                       >
                         Confirmar importación
                       </button>
@@ -963,7 +963,7 @@ export function BibleView({
                   type="button"
                   disabled={!adminBibleFile || adminBibleBusy}
                   onClick={() => void saveAdminBible()}
-                  className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#1c1917] px-4 text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-40"
+                  className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#1A1513] px-4 text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-40"
                 >
                   {adminBibleBusy ? 'Guardando Biblia…' : 'Guardar Biblia en este dispositivo'}
                 </button>
@@ -1049,7 +1049,7 @@ export function BibleView({
                     <button
                       type="button"
                       onClick={exportCatalogEntry}
-                      className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#1c1917] px-4 text-sm font-semibold text-white active:bg-stone-800"
+                      className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#1A1513] px-4 text-sm font-semibold text-white active:bg-stone-800"
                     >
                       <Download className="h-5 w-5" />
                       Exportar metadatos de catálogo (catalog-entry.json)
@@ -1110,7 +1110,7 @@ export function BibleView({
                           key={textRecord.id}
                           className="flex items-center gap-3 rounded-2xl bg-[#faf6ee] px-3.5 py-2.5"
                         >
-                          <span className="flex h-10 shrink-0 items-center justify-center rounded-xl bg-[#1c1917] px-2 font-serif text-xs font-bold text-amber-100">
+                          <span className="flex h-10 shrink-0 items-center justify-center rounded-xl bg-[#1A1513] px-2 font-serif text-xs font-bold text-amber-100">
                             {textRecord.shortName}
                           </span>
                           <span className="min-w-0 flex-1">
@@ -1146,7 +1146,7 @@ export function BibleView({
                               textRecord.id !== undefined &&
                               onOpenStructuredBible(textRecord.id, 1, 1)
                             }
-                            className="min-h-11 shrink-0 rounded-xl bg-[#1c1917] px-3.5 text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-40"
+                            className="min-h-11 shrink-0 rounded-xl bg-[#1A1513] px-3.5 text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-40"
                           >
                             Abrir
                           </button>
@@ -1231,7 +1231,7 @@ export function BibleView({
                             type="button"
                             disabled={book.id === undefined}
                             onClick={() => book.id !== undefined && onOpenBook(book.id)}
-                            className="min-h-11 shrink-0 rounded-xl bg-[#1c1917] px-3.5 text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-40"
+                            className="min-h-11 shrink-0 rounded-xl bg-[#1A1513] px-3.5 text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-40"
                           >
                             Abrir
                           </button>
@@ -1339,7 +1339,7 @@ export function BibleView({
                       className="rounded-2xl bg-[#faf6ee] px-3.5 py-2.5"
                     >
                       <div className="flex items-center gap-3">
-                        <span className="flex h-10 shrink-0 items-center justify-center rounded-xl bg-[#1c1917] px-2 font-serif text-[11px] font-bold text-amber-100">
+                        <span className="flex h-10 shrink-0 items-center justify-center rounded-xl bg-[#1A1513] px-2 font-serif text-[11px] font-bold text-amber-100">
                           {entry.shortName}
                         </span>
                         <span className="min-w-0 flex-1">
@@ -1436,7 +1436,7 @@ export function BibleView({
               aria-pressed={colorFilter === 'all'}
               className={`min-h-11 rounded-full px-4 text-sm font-semibold ${
                 colorFilter === 'all'
-                  ? 'bg-[#1c1917] text-white'
+                  ? 'bg-[#1A1513] text-white'
                   : 'border border-stone-200 bg-white text-stone-600 active:bg-stone-100'
               }`}
             >
@@ -1448,7 +1448,7 @@ export function BibleView({
               aria-pressed={colorFilter === 'with-note'}
               className={`flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold ${
                 colorFilter === 'with-note'
-                  ? 'bg-[#1c1917] text-white'
+                  ? 'bg-[#1A1513] text-white'
                   : 'border border-stone-200 bg-white text-stone-600 active:bg-stone-100'
               }`}
             >
@@ -1465,7 +1465,7 @@ export function BibleView({
                   aria-pressed={active}
                   className={`flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold ${
                     active
-                      ? 'bg-[#1c1917] text-white'
+                      ? 'bg-[#1A1513] text-white'
                       : 'border border-stone-200 bg-white text-stone-600 active:bg-stone-100'
                   }`}
                 >
@@ -1582,7 +1582,7 @@ export function BibleView({
                                 highlight.chapter,
                               )
                             }
-                            className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#1c1917] px-3 text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-40"
+                            className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#1A1513] px-3 text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-40"
                           >
                             <BookOpen className="h-5 w-5" />
                             Ir al capítulo
@@ -1651,7 +1651,7 @@ export function BibleView({
           initialColor={editingHighlight.color}
           hasNote={Boolean(editingHighlight.note)}
           themeBg="#ffffff"
-          themeColor="#1c1917"
+          themeColor="#1A1513"
           themeBorder="#e7e5e4"
           onClose={() => setEditingHighlight(null)}
           onSave={async (note, color) => {

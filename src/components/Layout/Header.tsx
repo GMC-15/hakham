@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Bell, BellOff, BookMarked, X } from 'lucide-react'
+import { Bell, BellOff, X } from 'lucide-react'
 import { hakhamDB, updateSettings } from '../../db/hakhamDB'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
 import { useRoleMode } from '../../utils/roleMode'
@@ -32,13 +32,16 @@ export function Header() {
   }
 
   return (
-    <header className="pt-safe sticky top-0 z-30 bg-[#1c1917] text-stone-100">
+    <header className="pt-safe sticky top-0 z-30 bg-[#1A1513] text-stone-100">
       <div className="mx-auto flex h-14 w-full max-w-md items-center justify-between px-5">
-        <div className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100 text-stone-900">
-            <BookMarked className="h-5 w-5" strokeWidth={2} />
+        <div className="flex items-center gap-2.5">
+          <img src="/logo.svg" alt="" className="h-9 w-9 shrink-0" />
+          <span className="flex flex-col leading-none">
+            <span className="font-serif text-lg font-bold tracking-[0.22em]">HAKHAM</span>
+            <span className="mt-1 hidden text-[8px] font-medium tracking-[0.32em] text-amber-200/70 min-[400px]:block">
+              SABIDURÍA DIARIA
+            </span>
           </span>
-          <span className="font-serif text-xl font-semibold tracking-wide">Hakham</span>
           {isAdmin && (
             <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold tracking-widest text-stone-900">
               ADMIN

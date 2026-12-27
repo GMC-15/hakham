@@ -271,7 +271,7 @@ export function BooksView({ onOpenBook }: BooksViewProps) {
             type="button"
             disabled={busy}
             onClick={() => void handleAdd()}
-            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#1c1917] text-base font-semibold text-white active:bg-stone-800 disabled:opacity-50"
+            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#1A1513] text-base font-semibold text-white active:bg-stone-800 disabled:opacity-50"
           >
             <Plus className="h-6 w-6" />
             {busy ? 'Importando…' : 'Añadir a la biblioteca'}
@@ -346,7 +346,7 @@ export function BooksView({ onOpenBook }: BooksViewProps) {
                     type="button"
                     disabled={book.id === undefined}
                     onClick={() => book.id !== undefined && onOpenBook(book.id)}
-                    className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#1c1917] text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-40"
+                    className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#1A1513] text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-40"
                   >
                     <BookOpen className="h-5 w-5" />
                     {book.currentUnit > 1 ? 'Seguir leyendo' : 'Empezar a leer'}

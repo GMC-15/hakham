@@ -18,7 +18,7 @@ interface BottomNavProps {
 export function BottomNav({ active, onChange }: BottomNavProps) {
   return (
     <nav
-      className="pb-safe fixed inset-x-0 bottom-0 z-40 bg-[#1c1917]/95 shadow-[0_-1px_0_0_rgba(255,255,255,0.08)] backdrop-blur"
+      className="pb-safe fixed inset-x-0 bottom-0 z-40 bg-[#1A1513]/95 shadow-[0_-1px_0_0_rgba(255,255,255,0.08)] backdrop-blur"
       aria-label="Navegación principal"
     >
       <div className="mx-auto flex w-full max-w-md">

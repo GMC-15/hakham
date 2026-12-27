@@ -42,8 +42,8 @@ const THEMES: Record<
   ReaderTheme,
   { label: string; bg: string; color: string; border: string }
 > = {
-  light: { label: 'Blanco', bg: '#ffffff', color: '#1c1917', border: '#e7e5e4' },
-  sepia: { label: 'Sepia', bg: '#f4ecd8', color: '#44403c', border: '#e5d9bd' },
+  light: { label: 'Blanco', bg: '#ffffff', color: '#1A1513', border: '#e7e5e4' },
+  sepia: { label: 'Sepia', bg: '#EFE5D3', color: '#44403c', border: '#e5d9bd' },
   charcoal: { label: 'Carbón', bg: '#222222', color: '#d4d4d4', border: '#3f3f46' },
   oled: { label: 'OLED', bg: '#000000', color: '#a3a3a3', border: '#27272a' },
 }
@@ -327,7 +327,7 @@ export function BibleReaderView({
 
   const fontFamily =
     effective.fontFamily === 'serif'
-      ? 'Georgia, "Times New Roman", serif'
+      ? 'Merriweather, Georgia, "Times New Roman", serif'
       : 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
 
   const booksIndexNow = text?.booksIndex ?? []
@@ -370,7 +370,7 @@ export function BibleReaderView({
 
   if (!text) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-[#1c1917] text-stone-300">
+      <div className="flex min-h-dvh items-center justify-center bg-[#1A1513] text-stone-300">
         <p className="text-base">Cargando la Biblia…</p>
       </div>
     )
@@ -754,7 +754,7 @@ export function BibleReaderView({
       {selectedSorted.length > 0 && (
         <div className="pb-safe fixed inset-x-0 bottom-0 z-40">
           <div className="mx-auto w-full max-w-md px-3 pb-3">
-            <div className="rounded-3xl bg-[#1c1917] p-2.5 text-white shadow-2xl">
+            <div className="rounded-3xl bg-[#1A1513] p-2.5 text-white shadow-2xl">
               <div className="flex flex-wrap items-center justify-center gap-1.5">
                 <span className="px-1.5 text-xs font-semibold text-stone-300">
                   {notice ?? `${selectedSorted.length} versículo${selectedSorted.length === 1 ? '' : 's'}`}
