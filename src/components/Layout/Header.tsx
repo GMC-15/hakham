@@ -35,7 +35,9 @@ export function Header() {
     <header className="pt-safe sticky top-0 z-30 bg-[#1A1513] text-stone-100">
       <div className="mx-auto flex h-14 w-full max-w-md items-center justify-between px-5">
         <div className="flex items-center gap-2.5">
-          <img src="/logo.svg" alt="" className="h-9 w-9 shrink-0" />
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F9F6F0] p-1">
+            <img src="/logo.png" alt="" className="h-full w-full object-contain" />
+          </span>
           <span className="flex flex-col leading-none">
             <span className="font-serif text-lg font-bold tracking-[0.22em]">HAKHAM</span>
             <span className="mt-1 hidden text-[8px] font-medium tracking-[0.32em] text-amber-200/70 min-[400px]:block">
