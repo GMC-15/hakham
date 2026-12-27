@@ -203,10 +203,16 @@ function normalizeHighlight(raw: unknown): BibleHighlight | null {
       typeof raw.versionShortName === 'string' && raw.versionShortName.trim()
         ? raw.versionShortName
         : versionId,
+    // color nullable: un resaltado puede ser solo comentario (respaldos viejos traían color siempre).
     color: HIGHLIGHT_COLOR_LIST.includes(raw.color as HighlightColor)
       ? (raw.color as HighlightColor)
-      : 'amber',
+      : null,
+    note: typeof raw.note === 'string' && raw.note.trim() ? raw.note : undefined,
     createdAt: Number(raw.createdAt) || Date.now(),
+    updatedAt:
+      Number.isFinite(Number(raw.updatedAt)) && Number(raw.updatedAt) > 0
+        ? Number(raw.updatedAt)
+        : undefined,
   }
 }
 
@@ -234,6 +240,10 @@ function normalizeSettings(raw: unknown): HakhamSettings {
     warmDimmer: Number.isFinite(warmDimmer)
       ? clamp(Math.round(warmDimmer), 0, 60)
       : base.warmDimmer,
+    pdfZoom: Number.isFinite(Number(raw.pdfZoom))
+      ? clamp(Math.round(Number(raw.pdfZoom)), 100, 250)
+      : 100,
+    pdfTrimMargins: raw.pdfTrimMargins === true,
     annualBookGoal: Number.isFinite(annualBookGoal)
       ? clamp(Math.round(annualBookGoal), 1, 99)
       : DEFAULT_ANNUAL_BOOK_GOAL,

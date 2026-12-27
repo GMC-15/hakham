@@ -43,7 +43,10 @@ export interface SaveHighlightInput {
   text: string
   versionId: string
   versionShortName: string
-  color: HighlightColor
+  /** Color del resaltado, o null para guardar solo el comentario. */
+  color: HighlightColor | null
+  /** Comentario personal opcional. Si se pasa vacío, se elimina la nota existente. */
+  note?: string
 }
 
 /**
@@ -64,13 +67,19 @@ export async function saveHighlight(input: SaveHighlightInput): Promise<number> 
       JSON.stringify(h.verses) === JSON.stringify(verses),
   )
   if (existing?.id !== undefined) {
-    await hakhamDB.bibleHighlights.update(existing.id, {
+    const patch: Partial<BibleHighlight> = {
       color: input.color,
       text: input.text,
       referenceLabel,
-    })
+    }
+    if (input.note !== undefined) {
+      patch.note = input.note.trim() ? input.note.trim() : undefined
+      patch.updatedAt = Date.now()
+    }
+    await hakhamDB.bibleHighlights.update(existing.id, patch)
     return existing.id
   }
+  const createdAt = Date.now()
   return hakhamDB.bibleHighlights.add({
     bookId: input.bookId,
     bookName: input.bookName,
@@ -81,7 +90,9 @@ export async function saveHighlight(input: SaveHighlightInput): Promise<number> 
     versionId: input.versionId,
     versionShortName: input.versionShortName,
     color: input.color,
-    createdAt: Date.now(),
+    createdAt,
+    updatedAt: createdAt,
+    ...(input.note?.trim() ? { note: input.note.trim() } : {}),
   })
 }
 
@@ -122,6 +133,23 @@ export async function removeVersesFromHighlights(
       }
     }
   })
+}
+
+/**
+ * Elimina solo el comentario de un resaltado: si no tiene color, se borra el
+ * registro completo; si tiene color, el resaltado permanece sin nota.
+ */
+export async function deleteVerseNote(highlightId: number): Promise<void> {
+  const highlight = await hakhamDB.bibleHighlights.get(highlightId)
+  if (!highlight) return
+  if (highlight.color === null) {
+    await hakhamDB.bibleHighlights.delete(highlightId)
+  } else {
+    await hakhamDB.bibleHighlights.update(highlightId, {
+      note: undefined,
+      updatedAt: Date.now(),
+    })
+  }
 }
 
 /** Mapa versículo → resaltado (gana el más reciente si hay solapes). */

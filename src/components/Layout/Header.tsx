@@ -1,9 +1,36 @@
-import { BookMarked } from 'lucide-react'
+import { useState } from 'react'
+import { Bell, BellOff, BookMarked, X } from 'lucide-react'
+import { hakhamDB, updateSettings } from '../../db/hakhamDB'
+import { useLiveQuery } from '../../hooks/useLiveQuery'
 import { useRoleMode } from '../../utils/roleMode'
+import { enableReminders } from '../../lib/notify'
 
 /** Cabecera superior fija con respeto al área segura (notch) de iOS. */
 export function Header() {
   const { isAdmin } = useRoleMode()
+  const settings = useLiveQuery(() => hakhamDB.settings.get(1), [])
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [statusMsg, setStatusMsg] = useState<string | null>(null)
+  const enabled = settings?.remindersEnabled === true
+
+  const toggleReminders = async () => {
+    if (busy) return
+    if (enabled) {
+      await updateSettings({ remindersEnabled: false })
+      setStatusMsg(
+        'Recordatorios desactivados. El aviso dentro de la app seguirá funcionando si pasas 2 días sin leer.',
+      )
+      return
+    }
+    setBusy(true)
+    try {
+      setStatusMsg(await enableReminders())
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <header className="pt-safe sticky top-0 z-30 bg-[#1c1917] text-stone-100">
       <div className="mx-auto flex h-14 w-full max-w-md items-center justify-between px-5">
@@ -18,9 +45,101 @@ export function Header() {
             </span>
           )}
         </div>
-        <span className="text-[11px] font-medium tracking-widest text-stone-400 uppercase">
-          Lectura diaria
-        </span>
+
+        <div className="flex items-center gap-1.5">
+          <span className="hidden text-[11px] font-medium tracking-widest text-stone-400 uppercase min-[400px]:block">
+            Lectura diaria
+          </span>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setOpen((v) => !v)}
+              aria-expanded={open}
+              aria-label={
+                enabled
+                  ? 'Recordatorios de lectura activados: abrir ajustes'
+                  : 'Activar recordatorios de lectura'
+              }
+              className="relative flex h-11 w-11 items-center justify-center rounded-full text-stone-200 active:bg-stone-800"
+            >
+              {enabled ? (
+                <Bell className="h-5 w-5 text-amber-300" />
+              ) : (
+                <BellOff className="h-5 w-5 text-stone-400" />
+              )}
+              {enabled && (
+                <span
+                  aria-hidden
+                  className="absolute top-2 right-2.5 h-2 w-2 rounded-full bg-amber-400"
+                />
+              )}
+            </button>
+
+            {open && (
+              <>
+                <button
+                  type="button"
+                  aria-hidden
+                  tabIndex={-1}
+                  className="fixed inset-0 z-40 cursor-default bg-transparent"
+                  onClick={() => setOpen(false)}
+                />
+                <div
+                  className="absolute top-[calc(100%+8px)] right-0 z-50 w-72 max-w-[calc(100vw-2rem)] rounded-3xl bg-white p-4 text-stone-900 shadow-2xl"
+                  role="dialog"
+                  aria-label="Recordatorios de lectura"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="font-serif text-base font-semibold">Recordatorios de lectura</h2>
+                    <button
+                      type="button"
+                      onClick={() => setOpen(false)}
+                      aria-label="Cerrar recordatorios"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-stone-500 active:bg-stone-100"
+                    >
+                      <X className="h-5 w-5" />
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={enabled}
+                    disabled={busy}
+                    onClick={() => void toggleReminders()}
+                    className="mt-2 flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl px-1 text-left text-base font-medium disabled:opacity-50"
+                  >
+                    Recordatorios de lectura
+                    <span
+                      className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${
+                        enabled ? 'bg-amber-600' : 'bg-stone-300'
+                      }`}
+                    >
+                      <span
+                        className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${
+                          enabled ? 'left-[22px]' : 'left-0.5'
+                        }`}
+                      />
+                    </span>
+                  </button>
+
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-stone-500">
+                    Si pasas 2 o más días sin abrir la app o sin leer la Biblia, te avisaremos
+                    (máx. 1 vez al día). Sin servidor: el aviso dentro de la app siempre
+                    funciona; las notificaciones con la app cerrada dependen del navegador y del
+                    sistema (iOS/Android pueden limitar las PWA en segundo plano).
+                  </p>
+
+                  {statusMsg && (
+                    <p className="mt-2.5 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+                      {statusMsg}
+                    </p>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
       </div>
     </header>
   )

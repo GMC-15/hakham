@@ -1,5 +1,5 @@
-import { updateSettings, type HakhamSettings } from '../db/hakhamDB'
-import { todayLocalISO } from './dates'
+import { hakhamDB, updateSettings, DEFAULT_SETTINGS, type HakhamSettings } from '../db/hakhamDB'
+import { daysBetweenLocalISO, todayLocalISO } from './dates'
 
 export const INACTIVITY_MESSAGE =
   '¡Te extrañamos! Hoy puedes ponerte a cuenta con la lectura de la Biblia cronológica. Estás a tiempo, ¡continúa!'
@@ -57,3 +57,33 @@ export async function trySendInactivityNotification(
     return false
   }
 }
+
+/** Activa los recordatorios pidiendo permiso (solo al interactuar). Devuelve el mensaje a mostrar. */
+export async function enableReminders(): Promise<string> {
+  if (typeof Notification === 'undefined') {
+    return 'Este navegador no soporta notificaciones locales (en iPhone, instala la PWA desde Compartir, A�adir a pantalla de inicio). El aviso dentro de la app seguir� funcionando.'
+  }
+  const permission = await Notification.requestPermission().catch(() => 'denied' as NotificationPermission)
+  if (permission !== 'granted') {
+    await updateSettings({ remindersEnabled: false })
+    return 'Permiso denegado: solo ver�s el aviso dentro de la app.'
+  }
+  await updateSettings({ remindersEnabled: true })
+  const fresh = (await hakhamDB.settings.get(1)) ?? { ...DEFAULT_SETTINGS }
+  const today = todayLocalISO()
+  const sent = await trySendInactivityNotification(
+    { ...fresh, remindersEnabled: true },
+    {
+      daysSinceActive: fresh?.lastActiveDate
+        ? daysBetweenLocalISO(fresh.lastActiveDate, today)
+        : null,
+      daysSinceBibleRead: fresh?.lastBibleReadDate
+        ? daysBetweenLocalISO(fresh.lastBibleReadDate, today)
+        : null,
+    },
+  )
+  return sent
+    ? 'Recordatorios activados. Te enviamos el aviso de hoy.'
+    : 'Recordatorios activados. Si pasas 2 d�as sin abrir la app o sin leer, te avisaremos (m�x. 1 vez al d�a).'
+}
+

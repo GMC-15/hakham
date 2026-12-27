@@ -5,7 +5,10 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Crop,
   List,
+  Minus,
+  Plus,
   Settings,
   Share2,
 } from 'lucide-react'
@@ -46,6 +49,71 @@ const PDF_FILTERS: Record<ReaderTheme, string | undefined> = {
   oled: 'invert(1) hue-rotate(180deg) brightness(0.8) contrast(0.96) saturate(0.85)',
 }
 
+/**
+ * Recorte opcional de márgenes blancos (PDFs escaneados): muestrea el canvas a
+ * baja resolución (saltando píxeles) y calcula el rectángulo del contenido útil
+ * con un pequeño margen. Devuelve null si la página está en blanco o es muy
+ * oscura (entonces se deja la página completa).
+ */
+function computeTrimCrop(source: HTMLCanvasElement): { sx: number; sy: number; sw: number; sh: number } | null {
+  const SAMPLE_W = 180
+  const sampleW = SAMPLE_W
+  const sampleH = Math.max(1, Math.round((source.height * SAMPLE_W) / source.width))
+  const sample = document.createElement('canvas')
+  sample.width = sampleW
+  sample.height = sampleH
+  const sctx = sample.getContext('2d', { willReadFrequently: true })
+  if (!sctx) return null
+  sctx.drawImage(source, 0, 0, sampleW, sampleH)
+  let data: Uint8ClampedArray
+  try {
+    data = sctx.getImageData(0, 0, sampleW, sampleH).data
+  } catch {
+    return null
+  }
+  let minX = sampleW
+  let maxX = -1
+  let minY = sampleH
+  let maxY = -1
+  let ink = 0
+  let lumSum = 0
+  const total = sampleW * sampleH
+  for (let y = 0; y < sampleH; y++) {
+    for (let x = 0; x < sampleW; x++) {
+      const i = (y * sampleW + x) * 4
+      const r = data[i]
+      const g = data[i + 1]
+      const b = data[i + 2]
+      lumSum += 0.2126 * r + 0.7152 * g + 0.0722 * b
+      const isNearWhite = r >= 242 && g >= 242 && b >= 242
+      if (!isNearWhite) {
+        ink++
+        if (x < minX) minX = x
+        if (x > maxX) maxX = x
+        if (y < minY) minY = y
+        if (y > maxY) maxY = y
+      }
+    }
+  }
+  if (maxX < 0) return null
+  const meanLum = lumSum / total
+  if (ink / total < 0.005 || meanLum < 35) return null
+  const padX = Math.max(2, Math.round(sampleW * 0.015))
+  const padY = Math.max(2, Math.round(sampleH * 0.015))
+  const x0 = Math.max(0, minX - padX)
+  const x1 = Math.min(sampleW - 1, maxX + padX)
+  const y0 = Math.max(0, minY - padY)
+  const y1 = Math.min(sampleH - 1, maxY + padY)
+  const scaleX = source.width / sampleW
+  const scaleY = source.height / sampleH
+  return {
+    sx: x0 * scaleX,
+    sy: y0 * scaleY,
+    sw: (x1 - x0 + 1) * scaleX,
+    sh: (y1 - y0 + 1) * scaleY,
+  }
+}
+
 const FONT_MIN = 14
 const FONT_MAX = 28
 
@@ -83,6 +151,7 @@ export function ReaderView({ bookId, onBack }: ReaderViewProps) {
   const pendingRestore = useRef(true)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pendingRatio = useRef<number | null>(null)
+  const lastTapAtRef = useRef(0)
   const lastSavedRatio = useRef<number | null>(null)
 
   const isPdf = book?.format === 'pdf'
@@ -199,6 +268,11 @@ export function ReaderView({ bookId, onBack }: ReaderViewProps) {
 
   const currentPage = page !== null ? clamp(page, 1, Math.max(1, totalUnits)) : 1
   const percent = totalUnits > 0 ? Math.round((currentPage / totalUnits) * 100) : 0
+  const pdfZoom = clamp(effective.pdfZoom ?? 100, 100, 250)
+  const pdfTrim = effective.pdfTrimMargins === true
+  const setPdfZoom = (z: number) => {
+    void updateSettings({ pdfZoom: clamp(Math.round(z / 25) * 25, 100, 250) })
+  }
 
   // Re-renderiza la página del PDF al cambiar de página o al girar la pantalla.
   useEffect(() => {
@@ -223,11 +297,21 @@ export function ReaderView({ bookId, onBack }: ReaderViewProps) {
         const pdfPage = await pdfDoc.getPage(currentPage)
         if (cancelled || !canvas.isConnected) return
         const baseViewport = pdfPage.getViewport({ scale: 1 })
-        const containerWidth = canvas.parentElement?.clientWidth ?? 360
-        const targetWidth = Math.max(260, Math.min(containerWidth - 8, 720))
+        // Ancho útil completo del contenedor (sin restar márgenes); el zoom
+        // multiplica ese ancho (100 % = ajustar al ancho de pantalla).
+        // Se mide desde el abuelo (contenedor max-w-md): el padre directo se
+        // ensancha con el canvas cuando hay zoom y retroalimentaría el cálculo.
+        const fitWidth = Math.max(
+          260,
+          canvas.parentElement?.parentElement?.clientWidth ??
+            canvas.parentElement?.clientWidth ??
+            360,
+        )
+        const zoom = clamp(effective.pdfZoom ?? 100, 100, 250)
+        const targetWidth = (fitWidth * zoom) / 100
         const scale = targetWidth / baseViewport.width
         const viewport = pdfPage.getViewport({ scale })
-        const dpr = Math.min(window.devicePixelRatio || 1, 2)
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5)
         canvas.width = Math.floor(viewport.width * dpr)
         canvas.height = Math.floor(viewport.height * dpr)
         canvas.style.width = `${viewport.width}px`
@@ -238,6 +322,26 @@ export function ReaderView({ bookId, onBack }: ReaderViewProps) {
         renderTask = pdfPage.render({ canvas, viewport }) as unknown as PdfRenderTask
         await renderTask.promise.catch(() => undefined)
         if (cancelled) return
+        if (effective.pdfTrimMargins) {
+          const crop = computeTrimCrop(canvas)
+          if (crop && (crop.sw < canvas.width * 0.98 || crop.sh < canvas.height * 0.98)) {
+            const src = document.createElement('canvas')
+            src.width = canvas.width
+            src.height = canvas.height
+            const srcCtx = src.getContext('2d')
+            if (srcCtx) {
+              srcCtx.drawImage(canvas, 0, 0)
+              const cssW = targetWidth
+              const cssH = (cssW * crop.sh) / crop.sw
+              canvas.width = Math.round(cssW * dpr)
+              canvas.height = Math.round(cssH * dpr)
+              canvas.style.width = `${cssW}px`
+              canvas.style.height = `${cssH}px`
+              ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+              ctx.drawImage(src, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, cssW, cssH)
+            }
+          }
+        }
         setPdfReadyPage(currentPage)
         // Libera los recursos de la página ya dibujada: solo vive un bitmap a la vez,
         // así un PDF de 1.000-2.000 páginas no consume RAM creciente.
@@ -259,7 +363,7 @@ export function ReaderView({ bookId, onBack }: ReaderViewProps) {
       }
     }
     // renderNonce fuerza el re-render al cambiar el tamaño.
-  }, [pdfDoc, currentPage, isPdf, renderNonce])
+  }, [pdfDoc, currentPage, isPdf, renderNonce, effective.pdfZoom, effective.pdfTrimMargins])
 
   const [bookToast, setBookToast] = useState<string | null>(null)
 
@@ -386,6 +490,20 @@ export function ReaderView({ bookId, onBack }: ReaderViewProps) {
       setShowSettings(false)
       setShowIndex(false)
     }
+  }
+
+  // Toque simple: alterna controles. Doble toque en PDF: alterna zoom 100 % ↔ 175 %.
+  const handleMainTap = () => {
+    if (isPdf) {
+      const now = Date.now()
+      if (now - lastTapAtRef.current < 300) {
+        lastTapAtRef.current = 0
+        setPdfZoom(pdfZoom > 100 ? 100 : 175)
+        return
+      }
+      lastTapAtRef.current = now
+    }
+    toggleControls()
   }
 
   const adjustFont = (delta: number) => {
@@ -657,16 +775,19 @@ export function ReaderView({ bookId, onBack }: ReaderViewProps) {
       <main
         ref={scrollRef}
         onScroll={handleScroll}
-        onClick={toggleControls}
-        className="min-h-0 flex-1 overflow-y-auto"
+        onClick={handleMainTap}
+        className={`min-h-0 flex-1 ${isPdf && pdfZoom > 100 ? 'overflow-auto' : 'overflow-y-auto'}`}
       >
-        <div className="mx-auto w-full max-w-md px-4 py-5">
+        <div className={isPdf ? 'mx-auto w-full max-w-md py-5' : 'mx-auto w-full max-w-md px-4 py-5'}>
           {isPdf ? (
-            <div className="flex justify-center" style={{ filter: PDF_FILTERS[effective.theme] }}>
+            <div
+              className={pdfZoom > 100 ? 'mx-auto w-max' : 'flex justify-center'}
+              style={{ filter: PDF_FILTERS[effective.theme] }}
+            >
               {pdfError ? (
                 <p className="py-10 text-center opacity-70">{pdfError}</p>
               ) : (
-                <canvas ref={canvasRef} className="h-auto max-w-full rounded-lg bg-white shadow-lg" />
+                <canvas ref={canvasRef} className="h-auto rounded-lg bg-white shadow-lg" />
               )}
             </div>
           ) : (
@@ -695,6 +816,55 @@ export function ReaderView({ bookId, onBack }: ReaderViewProps) {
           style={{ backgroundColor: theme.bg, borderTop: `1px solid ${theme.border}` }}
         >
           <div className="mx-auto w-full max-w-md px-4 py-3">
+            {isPdf && (
+              <div className="mb-2 flex items-center justify-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={pdfZoom <= 100}
+                  onClick={() => setPdfZoom(pdfZoom - 25)}
+                  aria-label="Reducir zoom"
+                  className="flex h-11 w-11 items-center justify-center rounded-full border disabled:opacity-35"
+                  style={{ borderColor: theme.border }}
+                >
+                  <Minus className="h-5 w-5" />
+                </button>
+                <span className="w-12 shrink-0 text-center text-sm font-semibold">{pdfZoom} %</span>
+                <button
+                  type="button"
+                  onClick={() => setPdfZoom(100)}
+                  aria-pressed={pdfZoom === 100}
+                  className={`min-h-11 rounded-full border px-3.5 text-[13px] font-semibold ${
+                    pdfZoom === 100 ? 'bg-amber-500/20 ring-1 ring-amber-500' : ''
+                  }`}
+                  style={{ borderColor: theme.border }}
+                >
+                  Ajustar al ancho
+                </button>
+                <button
+                  type="button"
+                  disabled={pdfZoom >= 250}
+                  onClick={() => setPdfZoom(pdfZoom + 25)}
+                  aria-label="Aumentar zoom"
+                  className="flex h-11 w-11 items-center justify-center rounded-full border disabled:opacity-35"
+                  style={{ borderColor: theme.border }}
+                >
+                  <Plus className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={pdfTrim}
+                  aria-label="Recortar márgenes blancos"
+                  title="Recortar márgenes blancos"
+                  onClick={() => void updateSettings({ pdfTrimMargins: !pdfTrim })}
+                  className={`flex h-11 w-11 items-center justify-center rounded-full border ${
+                    pdfTrim ? 'bg-amber-500/20 ring-1 ring-amber-500' : ''
+                  }`}
+                  style={{ borderColor: theme.border }}
+                >
+                  <Crop className="h-5 w-5" />
+                </button>
+              </div>
+            )}
             <input
               type="range"
               min={1}

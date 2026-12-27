@@ -11,12 +11,14 @@ import {
   Search,
   Share2,
   ShieldCheck,
+  StickyNote,
   Trash2,
   X,
 } from 'lucide-react'
 import {
   hakhamDB,
   updateSettings,
+  type BibleHighlight,
   type BiblePlanDay,
   type HighlightColor,
 } from '../db/hakhamDB'
@@ -27,7 +29,7 @@ import {
 import { parseStructuredBibleJson, type ParsedStructuredBible } from '../lib/bibleTextParser'
 import { importParsedStructuredBible } from '../lib/structuredBible'
 import { markDayManual } from '../lib/bibleAutoComplete'
-import { READING_PLANS, getReadingPlan, type ReadingPlanDef } from '../lib/readingPlans'
+import { READING_PLANS, type ReadingPlanDef } from '../lib/readingPlans'
 import { buildMarkdownParts, defaultTargetDate } from '../lib/reading'
 import {
   fetchCatalog,
@@ -37,7 +39,9 @@ import {
 import {
   HIGHLIGHT_COLORS,
   HIGHLIGHT_COLOR_LIST,
+  deleteVerseNote,
 } from '../lib/highlights'
+import { VerseNoteEditor } from '../components/VerseNoteEditor'
 import { BibleShareModal, type BibleShareEntry } from '../components/BibleShareModal'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import { useRoleMode } from '../utils/roleMode'
@@ -45,7 +49,7 @@ import type { TabId } from '../components/Layout/BottomNav'
 
 type DayFilter = 'all' | 'pending' | 'completed'
 export type BibleSubtab = 'plan' | 'bibles' | 'highlights'
-type ColorFilter = 'all' | HighlightColor
+type ColorFilter = 'all' | 'with-note' | HighlightColor
 
 const FILTERS: Array<{ id: DayFilter; label: string }> = [
   { id: 'all', label: 'Todos' },
@@ -128,6 +132,7 @@ export function BibleView({
   const [colorFilter, setColorFilter] = useState<ColorFilter>('all')
   const [confirmDeleteHighlightId, setConfirmDeleteHighlightId] = useState<number | null>(null)
   const [shareEntry, setShareEntry] = useState<BibleShareEntry | null>(null)
+  const [editingHighlight, setEditingHighlight] = useState<BibleHighlight | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const setSubtab = onSubtabChange
 
@@ -200,12 +205,7 @@ export function BibleView({
   const completedCount = plan?.filter((d) => d.completed).length ?? 0
   const pendingCount = (plan?.length ?? 0) - completedCount
   const total = plan?.length ?? 0
-  const seededPercent = total > 0 ? Math.round((completedCount / total) * 100) : 0
-  const annualPercent = total > 0 ? (completedCount / total) * 100 : 0
-  const annualLabel = ((completedCount / 365) * 100).toFixed(1).replace('.', ',')
-  const activePlanName = settings?.activePlanId
-    ? getReadingPlan(settings.activePlanId)?.name
-    : undefined
+
 
   const counts: Record<DayFilter, number> = {
     all: total,
@@ -243,9 +243,12 @@ export function BibleView({
   const filteredHighlights =
     colorFilter === 'all'
       ? sortedHighlights
-      : sortedHighlights.filter((h) => h.color === colorFilter)
+      : colorFilter === 'with-note'
+        ? sortedHighlights.filter((h) => h.note?.trim())
+        : sortedHighlights.filter((h) => h.color === colorFilter)
   const highlightCounts: Record<ColorFilter, number> = {
     all: sortedHighlights.length,
+    'with-note': sortedHighlights.filter((h) => h.note?.trim()).length,
     amber: sortedHighlights.filter((h) => h.color === 'amber').length,
     sage: sortedHighlights.filter((h) => h.color === 'sage').length,
     sky: sortedHighlights.filter((h) => h.color === 'sky').length,
@@ -495,7 +498,7 @@ export function BibleView({
   const subtabs: Array<{ id: BibleSubtab; label: string; count?: number }> = [
     { id: 'plan', label: 'Plan Cronológico', count: total },
     { id: 'bibles', label: 'Mis Biblias', count: biblesCount },
-    { id: 'highlights', label: 'Resaltados', count: sortedHighlights.length },
+    { id: 'highlights', label: 'Resaltados y notas', count: sortedHighlights.length },
   ]
 
   const languageOptions = (() => {
@@ -526,30 +529,6 @@ export function BibleView({
     <div className="space-y-4">
       <div className="px-1 pt-1">
         <h1 className="font-serif text-3xl font-semibold text-stone-900">Biblia</h1>
-        <p className="mt-1 text-sm text-stone-500">
-          Plan cronológico · {completedCount} de {total} días ({seededPercent}%)
-          {total < 365 && (
-            <span className="text-stone-400"> · {annualLabel} % del año (365)</span>
-          )}
-        </p>
-        <div
-          className="mt-3 h-2.5 overflow-hidden rounded-full bg-stone-200"
-          role="progressbar"
-          aria-valuenow={Math.round(annualPercent)}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-label="Progreso del año bíblico"
-        >
-          <div
-            className="h-full rounded-full bg-amber-500 transition-all"
-            style={{ width: `${annualPercent}%` }}
-          />
-        </div>
-        <p className="mt-1.5 text-[11px] text-stone-400">
-          {completedCount} de {total} días {total === 365 ? 'del año' : 'del plan'} ·{' '}
-          {pendingCount} pendientes
-          {activePlanName ? ` · Plan actual: ${activePlanName}` : ''}
-        </p>
       </div>
 
       {/* Subpestañas: Plan Cronológico / Mis Biblias / Resaltados */}
@@ -1463,6 +1442,19 @@ export function BibleView({
             >
               Todos ({highlightCounts.all})
             </button>
+            <button
+              type="button"
+              onClick={() => setColorFilter('with-note')}
+              aria-pressed={colorFilter === 'with-note'}
+              className={`flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold ${
+                colorFilter === 'with-note'
+                  ? 'bg-[#1c1917] text-white'
+                  : 'border border-stone-200 bg-white text-stone-600 active:bg-stone-100'
+              }`}
+            >
+              <StickyNote className="h-4 w-4" />
+              Con nota ({highlightCounts['with-note']})
+            </button>
             {HIGHLIGHT_COLOR_LIST.map((color) => {
               const active = colorFilter === color
               return (
@@ -1492,8 +1484,10 @@ export function BibleView({
           ) : filteredHighlights.length === 0 ? (
             <p className="rounded-3xl border border-stone-200 bg-white px-5 py-8 text-center text-sm text-stone-500">
               {colorFilter === 'all'
-                ? 'Aún no tienes resaltados. Abre una Biblia estructurada en «Mis Biblias», toca algunos versículos y guárdalos con un color.'
-                : `No hay resaltados de color ${HIGHLIGHT_COLORS[colorFilter].label.toLowerCase()}.`}
+                ? 'Aún no tienes resaltados. Abre una Biblia estructurada en «Mis Biblias», toca algunos versículos y guárdalos con un color o una nota.'
+                : colorFilter === 'with-note'
+                  ? 'No hay resaltados con nota todavía. Toca versículos en el lector y pulsa «Nota» para comentar en el momento.'
+                  : `No hay resaltados de color ${HIGHLIGHT_COLORS[colorFilter].label.toLowerCase()}.`}
             </p>
           ) : (
             <ul className="space-y-3">
@@ -1512,12 +1506,41 @@ export function BibleView({
                       <span
                         aria-hidden
                         className="w-2 shrink-0"
-                        style={{ backgroundColor: HIGHLIGHT_COLORS[highlight.color].bg }}
+                        style={{
+                          backgroundColor: highlight.color
+                            ? HIGHLIGHT_COLORS[highlight.color].bg
+                            : 'rgba(217, 119, 6, 0.18)',
+                        }}
                       />
                       <div className="min-w-0 flex-1 p-4">
                         <p className="line-clamp-3 font-serif text-base leading-relaxed text-stone-800">
                           “{highlight.text}”
                         </p>
+                        {highlight.note && (
+                          <div
+                            className="mt-2.5 border-l-2 py-0.5 pl-3"
+                            style={{
+                              borderColor: highlight.color
+                                ? HIGHLIGHT_COLORS[highlight.color].hex
+                                : '#d97706',
+                            }}
+                          >
+                            <span
+                              className="flex items-center gap-1 text-[11px] font-bold tracking-wide uppercase"
+                              style={{
+                                color: highlight.color
+                                  ? HIGHLIGHT_COLORS[highlight.color].hex
+                                  : '#b45309',
+                              }}
+                            >
+                              <StickyNote className="h-3.5 w-3.5" />
+                              Nota
+                            </span>
+                            <p className="mt-0.5 line-clamp-3 text-sm leading-snug text-stone-700">
+                              {highlight.note}
+                            </p>
+                          </div>
+                        )}
                         <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
                           <span className="font-bold text-stone-900">{highlight.referenceLabel}</span>
                           {highlight.versionShortName && (
@@ -1525,13 +1548,19 @@ export function BibleView({
                               {highlight.versionShortName}
                             </span>
                           )}
-                          <span className="flex items-center gap-1 font-medium text-stone-500">
-                            <span
-                              className="h-2.5 w-2.5 rounded-full border border-black/10"
-                              style={{ backgroundColor: HIGHLIGHT_COLORS[highlight.color].hex }}
-                            />
-                            {HIGHLIGHT_COLORS[highlight.color].label}
-                          </span>
+                          {highlight.color ? (
+                            <span className="flex items-center gap-1 font-medium text-stone-500">
+                              <span
+                                className="h-2.5 w-2.5 rounded-full border border-black/10"
+                                style={{ backgroundColor: HIGHLIGHT_COLORS[highlight.color].hex }}
+                              />
+                              {HIGHLIGHT_COLORS[highlight.color].label}
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-stone-100 px-2 py-0.5 font-semibold text-stone-500">
+                              Solo nota
+                            </span>
+                          )}
                           <span className="text-stone-400">
                             {new Date(highlight.createdAt).toLocaleDateString('es-ES', {
                               day: 'numeric',
@@ -1541,7 +1570,7 @@ export function BibleView({
                           </span>
                         </div>
 
-                        <div className="mt-3 flex gap-2">
+                        <div className="mt-3 flex flex-wrap gap-2">
                           <button
                             type="button"
                             disabled={!textRecord || textRecord.id === undefined}
@@ -1557,6 +1586,14 @@ export function BibleView({
                           >
                             <BookOpen className="h-5 w-5" />
                             Ir al capítulo
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingHighlight(highlight)}
+                            className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-stone-200 px-3.5 text-sm font-semibold text-stone-700 active:bg-stone-100"
+                          >
+                            <StickyNote className="h-5 w-5" />
+                            Editar nota
                           </button>
                           <button
                             type="button"
@@ -1604,6 +1641,40 @@ export function BibleView({
             </ul>
           )}
         </>
+      )}
+
+      {editingHighlight && (
+        <VerseNoteEditor
+          key={editingHighlight.id ?? editingHighlight.referenceLabel}
+          referenceLabel={editingHighlight.referenceLabel}
+          initialNote={editingHighlight.note ?? ''}
+          initialColor={editingHighlight.color}
+          hasNote={Boolean(editingHighlight.note)}
+          themeBg="#ffffff"
+          themeColor="#1c1917"
+          themeBorder="#e7e5e4"
+          onClose={() => setEditingHighlight(null)}
+          onSave={async (note, color) => {
+            const id = editingHighlight.id
+            if (id === undefined) return
+            if (!note.trim() && color === null) {
+              await hakhamDB.bibleHighlights.delete(id)
+            } else {
+              await hakhamDB.bibleHighlights.update(id, {
+                note: note.trim() ? note.trim() : undefined,
+                color,
+                updatedAt: Date.now(),
+              })
+            }
+            setEditingHighlight(null)
+          }}
+          onDeleteNote={async () => {
+            const id = editingHighlight.id
+            if (id === undefined) return
+            await deleteVerseNote(id)
+            setEditingHighlight(null)
+          }}
+        />
       )}
 
       {shareEntry && (

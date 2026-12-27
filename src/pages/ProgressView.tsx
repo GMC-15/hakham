@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react'
 import {
-  BellRing,
   BookOpen,
   CalendarCheck,
   Download,
@@ -11,7 +10,6 @@ import {
   Plus,
   ShieldCheck,
   Target,
-  Type,
 } from 'lucide-react'
 import { hakhamDB, DEFAULT_SETTINGS, updateSettings } from '../db/hakhamDB'
 import { useLiveQuery } from '../hooks/useLiveQuery'
@@ -26,20 +24,12 @@ import {
   restoreBackup,
   type HakhamBackup,
 } from '../lib/backup'
-import { daysBetweenLocalISO, todayLocalISO } from '../lib/dates'
-import { trySendInactivityNotification } from '../lib/notify'
+import { todayLocalISO } from '../lib/dates'
 import {
   isAdminPinConfigured,
   useRoleMode,
   verifyAdminPin,
 } from '../utils/roleMode'
-
-const THEME_LABELS: Record<string, string> = {
-  light: 'Blanco',
-  sepia: 'Sepia',
-  charcoal: 'Carbón',
-  oled: 'OLED',
-}
 
 function formatPercent(value: number): string {
   return `${value.toFixed(1).replace('.', ',')} %`
@@ -58,7 +48,6 @@ export function ProgressView() {
   const [backupIsError, setBackupIsError] = useState(false)
   const [backupBusy, setBackupBusy] = useState(false)
   const [pendingBackup, setPendingBackup] = useState<HakhamBackup | null>(null)
-  const [reminderStatus, setReminderStatus] = useState<string | null>(null)
   const { isAdmin, setRole } = useRoleMode()
   const [showPinEntry, setShowPinEntry] = useState(false)
   const [pinValue, setPinValue] = useState('')
@@ -164,50 +153,6 @@ export function ProgressView() {
     } else {
       setPinError('PIN incorrecto.')
     }
-  }
-
-  const remindersEnabled = effectiveSettings.remindersEnabled === true
-
-  const handleToggleReminders = async () => {
-    if (remindersEnabled) {
-      await updateSettings({ remindersEnabled: false })
-      setReminderStatus('Recordatorios desactivados. El aviso dentro de la app seguirá apareciendo si pasas 2 días sin leer.')
-      return
-    }
-    // El permiso se pide únicamente al activar, y solo si la API existe.
-    if (typeof Notification === 'undefined') {
-      setReminderStatus(
-        'Este navegador no soporta notificaciones locales (en iPhone, instala la PWA desde Compartir → Añadir a pantalla de inicio). El aviso dentro de la app seguirá funcionando.',
-      )
-      return
-    }
-    const permission = await Notification.requestPermission()
-    if (permission !== 'granted') {
-      await updateSettings({ remindersEnabled: false })
-      setReminderStatus(
-        'Permiso denegado: solo verás el aviso dentro de la app (tarjeta «¡Te extrañamos!» en Hoy).',
-      )
-      return
-    }
-    await updateSettings({ remindersEnabled: true })
-    const fresh = await hakhamDB.settings.get(1)
-    const today = todayLocalISO()
-    const sent = await trySendInactivityNotification(
-      { ...effectiveSettings, ...fresh, remindersEnabled: true },
-      {
-        daysSinceActive: fresh?.lastActiveDate
-          ? daysBetweenLocalISO(fresh.lastActiveDate, today)
-          : null,
-        daysSinceBibleRead: fresh?.lastBibleReadDate
-          ? daysBetweenLocalISO(fresh.lastBibleReadDate, today)
-          : null,
-      },
-    )
-    setReminderStatus(
-      sent
-        ? 'Recordatorios activados. Te enviamos el aviso de hoy.'
-        : 'Recordatorios activados. Si pasas 2 días sin abrir la app o sin leer, te avisaremos (máx. 1 vez al día).',
-    )
   }
 
   const handleExport = async () => {
@@ -504,92 +449,39 @@ export function ProgressView() {
         )}
       </section>
 
-      {/* Recordatorios por inactividad */}
-      <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
-        <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-stone-900">
-          <BellRing className="h-5 w-5 text-amber-700" />
-          Recordatorios
-        </h2>
-        <p className="mt-1 text-sm leading-relaxed text-stone-500">
-          Si pasas <strong className="text-stone-700">2 o más días</strong> sin abrir la app o sin
-          leer la Biblia, Hakham puede avisarte. El aviso dentro de la app (tarjeta «¡Te
-          extrañamos!» en Hoy) siempre funciona, actives o no las notificaciones.
-        </p>
-
-        <button
-          type="button"
-          role="switch"
-          aria-checked={remindersEnabled}
-          onClick={() => void handleToggleReminders()}
-          className="mt-3 flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl px-1 text-left text-base font-medium text-stone-800"
-        >
-          Notificaciones locales
-          <span
-            className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${remindersEnabled ? 'bg-amber-600' : 'bg-stone-300'}`}
-          >
-            <span
-              className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${remindersEnabled ? 'left-[22px]' : 'left-0.5'}`}
-            />
-          </span>
-        </button>
-
-        {reminderStatus && (
-          <p className="mt-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-            {reminderStatus}
-          </p>
-        )}
-
-        <p className="mt-3 text-[11px] leading-relaxed text-stone-400">
-          Nota: Hakham es 100 % local y sin servidor. El aviso dentro de la app siempre funciona;
-          las notificaciones con la app totalmente cerrada pueden no entregarse en iOS/Android,
-          porque el sistema limita las PWA en segundo plano.
-        </p>
-      </section>
-
-      {/* Acerca de / Ajustes + acceso discreto al modo administrador */}
+      {/* Acerca de / Ajustes (el disparador de administrador es silencioso: sin pistas en la UI) */}
       <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
         <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-stone-900">
           <ShieldCheck className="h-5 w-5 text-amber-700" />
           Acerca de / Ajustes
         </h2>
 
-        <div className="mt-3 flex items-center justify-between gap-3">
-          <button
-            type="button"
+        <p className="mt-3">
+          <span
             onClick={handleVersionTap}
-            className="font-serif text-lg font-semibold text-stone-900 active:opacity-60"
-            aria-label="Hakham versión 1.0"
+            className="cursor-default font-serif text-lg font-semibold text-stone-900 select-none"
           >
             Hakham v1.0
-          </button>
-          <span className="text-right text-[11px] leading-snug text-stone-400">
-            Toca 5 veces la versión
-            <br />
-            para el modo administrador
           </span>
-        </div>
-
-        <p className="mt-2 text-[11px] leading-relaxed text-stone-400">
-          Nota: Hakham es una PWA 100 % local y sin backend; el modo administrador solo controla
-          qué controles se muestran en este dispositivo y no sustituye la seguridad de un
-          servidor.
         </p>
+
+        {isAdmin && (
+          <p className="mt-2 text-[11px] leading-relaxed text-stone-400">
+            Nota: Hakham es una PWA 100 % local y sin backend; el modo administrador solo controla
+            qué controles se muestran en este dispositivo y no sustituye la seguridad de un
+            servidor.
+          </p>
+        )}
 
         {!isAdmin ? (
           showPinEntry ? (
             <div className="mt-3 space-y-2.5 rounded-2xl border border-stone-200 bg-stone-50 p-4">
-              {!pinConfigured && (
-                <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm leading-relaxed text-amber-900">
-                  Sin PIN configurado en `.env` (`VITE_ADMIN_PIN_HASH`): puedes activar el modo
-                  administrador sin contraseña. Esto es solo para desarrollo local.
-                </p>
-              )}
               <div>
                 <label
                   htmlFor="admin-pin"
                   className="text-xs font-semibold tracking-wide text-stone-500 uppercase"
                 >
-                  PIN de administrador
+                  Código
                 </label>
                 <input
                   id="admin-pin"
@@ -600,7 +492,7 @@ export function ProgressView() {
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') void handleActivateAdmin()
                   }}
-                  placeholder={pinConfigured ? '••••' : 'Sin PIN configurado'}
+                  placeholder="••••"
                   className="mt-1.5 min-h-12 w-full rounded-xl border border-stone-200 bg-white px-3.5 text-base text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 focus:outline-none"
                 />
               </div>
@@ -613,7 +505,7 @@ export function ProgressView() {
                   className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#1c1917] px-4 text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-40"
                 >
                   <Lock className="h-4 w-4" />
-                  Activar modo administrador
+                  Activar
                 </button>
                 <button
                   type="button"
@@ -627,16 +519,7 @@ export function ProgressView() {
                 </button>
               </div>
             </div>
-          ) : (
-            <button
-              type="button"
-              onClick={startAdminActivation}
-              className="mt-3 flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 px-4 text-sm font-semibold text-stone-500 active:bg-stone-100"
-            >
-              <Lock className="h-4 w-4" />
-              Modo administrador
-            </button>
-          )
+          ) : null
         ) : (
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-amber-500 px-3 py-1.5 text-[11px] font-bold tracking-widest text-stone-900">
@@ -653,36 +536,6 @@ export function ProgressView() {
         )}
       </section>
 
-      {/* Ajustes de lectura actuales */}
-      <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
-        <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-stone-900">
-          <Type className="h-5 w-5 text-amber-700" />
-          Lector
-        </h2>
-        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-          <div>
-            <dt className="text-xs font-semibold tracking-wide text-stone-400 uppercase">Tema</dt>
-            <dd className="mt-0.5 font-medium text-stone-900">{THEME_LABELS[effectiveSettings.theme]}</dd>
-          </div>
-          <div>
-            <dt className="text-xs font-semibold tracking-wide text-stone-400 uppercase">Fuente</dt>
-            <dd className="mt-0.5 font-medium text-stone-900">
-              {effectiveSettings.fontFamily === 'serif' ? 'Serif' : 'Sans'}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs font-semibold tracking-wide text-stone-400 uppercase">Tamaño</dt>
-            <dd className="mt-0.5 font-medium text-stone-900">{effectiveSettings.fontSize}px</dd>
-          </div>
-          <div>
-            <dt className="text-xs font-semibold tracking-wide text-stone-400 uppercase">Atenuador cálido</dt>
-            <dd className="mt-0.5 font-medium text-stone-900">{effectiveSettings.warmDimmer} %</dd>
-          </div>
-        </dl>
-        <p className="mt-3 text-xs text-stone-400">
-          Cambia estos ajustes desde el lector (icono de engranaje) mientras lees.
-        </p>
-      </section>
     </div>
   )
 }

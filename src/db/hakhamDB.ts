@@ -70,8 +70,13 @@ export interface BibleHighlight {
   text: string
   versionId: string
   versionShortName: string
-  color: HighlightColor
+  /** Color del resaltado, o null si es solo un comentario sin colorear. */
+  color: HighlightColor | null
+  /** Comentario personal en estos versículos (opcional). */
+  note?: string
   createdAt: number
+  /** Última edición del comentario/resaltado. */
+  updatedAt?: number
 }
 
 /** Edición bíblica estructurada importada (JSON tipo YouVersion). */
@@ -154,6 +159,10 @@ export interface HakhamSettings {
   lastReminderDismissedDate?: string | null
   /** Día en que se envió la última notificación de inactividad. */
   lastNotificationSentDate?: string | null
+  /** Zoom del lector PDF (100–250 %). */
+  pdfZoom?: number
+  /** Recorte automático de márgenes blancos en PDFs escaneados. */
+  pdfTrimMargins?: boolean
   /** Día marcado manualmente como no completado (bloqueo anti-rebote del auto-marcado). */
   manualHoldDayId?: number | null
   manualHoldAt?: number | null
@@ -210,6 +219,19 @@ export class HakhamDB extends Dexie {
     // v4: seguimiento de lectura (auto-completado bíblico + avance diario de
     // libros). Solo añade tablas; los datos de v3 quedan intactos.
     this.version(4).stores({
+      biblePlan: 'id, completed',
+      books: '++id, category, createdAt',
+      settings: 'id',
+      bibleHighlights: '++id, [bookId+chapter], color, createdAt, versionId',
+      bibleTexts: '++id, &versionId',
+      bibleChapters: 'id, textId, [textId+bookId+chapter], bookId',
+      bibleReadProgress: 'id, textId, [textId+bookId+chapter], bookId, updatedAt',
+      bookDailyLogs: 'id, bookId, date, [bookId+date]',
+    })
+    // v5: comentarios en versículos (campos no indexados `note`/`updatedAt` en
+    // bibleHighlights y `pdfZoom`/`pdfTrimMargins` en settings; color nullable).
+    // Mismos índices que v4: solo se añaden campos, sin borrar datos.
+    this.version(5).stores({
       biblePlan: 'id, completed',
       books: '++id, category, createdAt',
       settings: 'id',

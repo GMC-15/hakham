@@ -6,9 +6,11 @@ import {
   ChevronRight,
   Copy,
   Eraser,
+  MessageSquarePlus,
   Settings,
   Share2,
   Sparkles,
+  StickyNote,
   X,
 } from 'lucide-react'
 import {
@@ -23,10 +25,13 @@ import {
   HIGHLIGHT_COLORS,
   HIGHLIGHT_COLOR_LIST,
   buildReferenceLabel,
+  deleteVerseNote,
   highlightByVerse,
   removeVersesFromHighlights,
   saveHighlight,
 } from '../lib/highlights'
+import { VerseNoteEditor } from '../components/VerseNoteEditor'
+import type { HighlightColor } from '../db/hakhamDB'
 import { BibleShareModal, type BibleShareEntry } from '../components/BibleShareModal'
 import {
   evaluateBibleAutoComplete,
@@ -71,6 +76,7 @@ export function BibleReaderView({
   const [controlsVisible, setControlsVisible] = useState(true)
   const [notice, setNotice] = useState<string | null>(null)
   const [shareEntry, setShareEntry] = useState<BibleShareEntry | null>(null)
+  const [noteOpen, setNoteOpen] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const verseRefs = useRef(new Map<number, HTMLButtonElement>())
@@ -103,6 +109,9 @@ export function BibleReaderView({
   const bookName = chapterRecord?.bookName ?? text?.booksIndex.find((b) => b.bookId === bookId)?.bookName ?? `Libro ${bookId}`
   const verses = chapterRecord?.verses ?? []
   const hasSavedInSelection = selectedSorted.some((v) => byVerse.has(v))
+  const existingForSelection = selectedSorted
+    .map((v) => byVerse.get(v))
+    .find((h) => h !== undefined)
 
   useEffect(() => {
     if (!notice) return
@@ -268,6 +277,32 @@ export function BibleReaderView({
     )
     setSelection([])
     setNotice('Resaltado quitado')
+  }
+
+  const handleSaveNote = async (note: string, color: HighlightColor | null) => {
+    if (!text || selectedSorted.length === 0) return
+    await saveHighlight({
+      bookId,
+      bookName,
+      chapter,
+      verses: selectedSorted,
+      text: selectedText(),
+      versionId: text.versionId,
+      versionShortName: text.shortName,
+      color,
+      note,
+    })
+    setNoteOpen(false)
+    setSelection([])
+    setNotice(note ? 'Nota guardada' : 'Resaltado guardado')
+  }
+
+  const handleDeleteNote = async () => {
+    if (existingForSelection?.id === undefined) return
+    await deleteVerseNote(existingForSelection.id)
+    setNoteOpen(false)
+    setSelection([])
+    setNotice('Nota eliminada')
   }
 
   const copySelection = async () => {
@@ -604,32 +639,74 @@ export function BibleReaderView({
                 const saved = byVerse.get(verseNumber)
                 const selected = selection.includes(verseNumber)
                 return (
-                  <button
-                    key={verseNumber}
-                    ref={(el) => {
-                      if (el) verseRefs.current.set(verseNumber, el)
-                      else verseRefs.current.delete(verseNumber)
-                    }}
-                    data-verse={verseNumber}
-                    type="button"
-                    onClick={() => toggleVerse(verseNumber)}
-                    aria-pressed={selected}
-                    aria-label={`Versículo ${verseNumber}`}
-                    className="block w-full rounded-lg px-2.5 py-1.5 text-left transition-colors"
-                    style={{
-                      backgroundColor: saved
-                        ? HIGHLIGHT_COLORS[saved.color].bg
-                        : selected
-                          ? 'rgba(127, 127, 127, 0.18)'
-                          : 'transparent',
-                      boxShadow: selected ? 'inset 0 0 0 2px #d97706' : undefined,
-                    }}
-                  >
-                    <sup className="mr-1.5 font-sans text-[0.62em] font-bold" style={{ color: '#d97706' }}>
-                      {verseNumber}
-                    </sup>
-                    {verseText}
-                  </button>
+                  <div key={verseNumber}>
+                    <button
+                      ref={(el) => {
+                        if (el) verseRefs.current.set(verseNumber, el)
+                        else verseRefs.current.delete(verseNumber)
+                      }}
+                      data-verse={verseNumber}
+                      type="button"
+                      onClick={() => toggleVerse(verseNumber)}
+                      aria-pressed={selected}
+                      aria-label={`Versículo ${verseNumber}`}
+                      className="block w-full rounded-lg px-2.5 py-1.5 text-left transition-colors"
+                      style={{
+                        backgroundColor: saved?.color
+                          ? HIGHLIGHT_COLORS[saved.color].bg
+                          : selected
+                            ? 'rgba(127, 127, 127, 0.18)'
+                            : 'transparent',
+                        boxShadow: selected ? 'inset 0 0 0 2px #d97706' : undefined,
+                      }}
+                    >
+                      <sup className="mr-1.5 font-sans text-[0.62em] font-bold" style={{ color: '#d97706' }}>
+                        {verseNumber}
+                        {saved?.note && (
+                          <span
+                            aria-hidden
+                            className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-amber-500 align-middle"
+                          />
+                        )}
+                      </sup>
+                      {verseText}
+                    </button>
+                    {saved?.note && (
+                      <button
+                        type="button"
+                        data-verse={saved.verses[0]}
+                        onClick={() => {
+                          setSelection(saved.verses)
+                          setNoteOpen(true)
+                        }}
+                        aria-label={`Nota en ${saved.referenceLabel}: editar`}
+                        className="mt-0.5 mb-1 ml-3 block w-[calc(100%-0.75rem)] border-l-2 py-1 pr-2 pl-3 text-left"
+                        style={{
+                          borderColor: saved.color
+                            ? HIGHLIGHT_COLORS[saved.color].hex
+                            : '#d97706',
+                          backgroundColor: saved.color
+                            ? `${HIGHLIGHT_COLORS[saved.color].hex}14`
+                            : 'rgba(217, 119, 6, 0.08)',
+                        }}
+                      >
+                        <span
+                          className="flex items-center gap-1 text-[11px] font-bold tracking-wide uppercase"
+                          style={{
+                            color: saved.color
+                              ? HIGHLIGHT_COLORS[saved.color].hex
+                              : '#b45309',
+                          }}
+                        >
+                          <StickyNote className="h-3.5 w-3.5" />
+                          Nota
+                        </span>
+                        <span className="mt-0.5 line-clamp-2 block text-[0.82em] leading-snug opacity-90">
+                          {saved.note}
+                        </span>
+                      </button>
+                    )}
+                  </div>
                 )
               })}
             </div>
@@ -701,6 +778,14 @@ export function BibleReaderView({
                     style={{ backgroundColor: HIGHLIGHT_COLORS[color].hex }}
                   />
                 ))}
+                <button
+                  type="button"
+                  onClick={() => setNoteOpen(true)}
+                  className="flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-semibold text-amber-200 active:bg-stone-800"
+                >
+                  <MessageSquarePlus className="h-4 w-4" />
+                  Nota
+                </button>
                 {hasSavedInSelection && (
                   <button
                     type="button"
@@ -736,6 +821,22 @@ export function BibleReaderView({
             </div>
           </div>
         </div>
+      )}
+
+      {noteOpen && (
+        <VerseNoteEditor
+          key={`${activeTextId}:${bookId}:${chapter}:${selectedSorted.join('-')}:${existingForSelection?.id ?? 'new'}`}
+          referenceLabel={selectionReference()}
+          initialNote={existingForSelection?.note ?? ''}
+          initialColor={existingForSelection?.color ?? null}
+          hasNote={Boolean(existingForSelection?.note)}
+          themeBg={theme.bg}
+          themeColor={theme.color}
+          themeBorder={theme.border}
+          onClose={() => setNoteOpen(false)}
+          onSave={handleSaveNote}
+          onDeleteNote={handleDeleteNote}
+        />
       )}
 
       {shareEntry && (
