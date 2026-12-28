@@ -46,7 +46,7 @@ export default defineConfig({
       },
       workbox: {
         // Incluye el worker de pdf.js (.mjs) para que los PDF funcionen offline.
-        globPatterns: ['**/*.{js,mjs,css,html,svg,png,ico,woff,woff2,wasm}'],
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,jpg,jpeg,ico,woff,woff2,wasm}'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         // SPA: toda navegación cae a index.html (offline). Los archivos
         // reales (assets, .mjs del worker de pdf.js…) no se interceptan:

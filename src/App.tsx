@@ -6,6 +6,7 @@ import { InstallPrompt } from './components/InstallPrompt'
 import { ensureSeeded, hakhamDB, updateSettings } from './db/hakhamDB'
 import { BibleView, type BibleSubtab } from './pages/BibleView'
 import { OnboardingFlow } from './components/OnboardingFlow'
+import { SplashScreen } from './components/SplashScreen'
 import { useLiveQuery } from './hooks/useLiveQuery'
 import { BooksView } from './pages/BooksView'
 import { ProgressView } from './pages/ProgressView'
@@ -44,6 +45,14 @@ export default function App() {
   const [bibleSubtab, setBibleSubtab] = useState<BibleSubtab>('plan')
   const settingsRow = useLiveQuery(() => hakhamDB.settings.get(1), [])
   const [bibleImportHint, setBibleImportHint] = useState(false)
+  // Splash de arranque: solo en sesión fría (sessionStorage), no al navegar.
+  const [splashGone, setSplashGone] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem('hakham-splash-shown') === '1'
+    } catch {
+      return false
+    }
+  })
   // Rol local: 'user' por defecto; 'admin' solo en sesión (sessionStorage).
   const [role, setRoleState] = useState<RoleMode>(() => getStoredRole())
   const setRole = (mode: RoleMode) => {
@@ -261,6 +270,19 @@ export default function App() {
         </div>
       ) : (
         content
+      )}
+      {!splashGone && (
+        <SplashScreen
+          ready={ready}
+          onExited={() => {
+            try {
+              sessionStorage.setItem('hakham-splash-shown', '1')
+            } catch {
+              // Sin sessionStorage: el estado en memoria evita repetirlo en esta sesión.
+            }
+            setSplashGone(true)
+          }}
+        />
       )}
     </AppRoleContext.Provider>
   )
