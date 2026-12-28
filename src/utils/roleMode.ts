@@ -2,10 +2,13 @@ import { createContext, useContext } from 'react'
 
 /**
  * Modo de la app: 'user' por defecto SIEMPRE (nadie ve login ni pide contraseña
- * para usar Hakham); 'admin' solo con sesión verificada en el servidor
- * (cookie HttpOnly emitida por POST /api/admin/login tras validar el PIN
- * contra ADMIN_PIN_HASH en el servidor). Sin conexión NO se desbloquea
- * desde caché: la sesión se confirma siempre contra el servidor.
+ * para usar Hakham); 'admin' solo tras activarlo explícitamente en Progreso.
+ *
+ * El PIN se valida EN EL DISPOSITIVO contra VITE_ADMIN_PIN_HASH (SHA-256 en
+ * hex, variable de build-time): funciona sin conexión y sin depender del
+ * servidor. Es una protección ligera de interfaz — controla qué controles de
+ * administración se muestran en este dispositivo; los datos de la bandeja de
+ * comentarios están protegidos en el servidor por su propia sesión.
  */
 export type RoleMode = 'user' | 'admin'
 
@@ -27,7 +30,7 @@ export function useRoleMode(): RoleModeValue {
 
 const SESSION_KEY = 'hakham-role-mode'
 
-/** Espejo local del rol (solo informativo; la verdad es la cookie de sesión). */
+/** El estado admin vive solo en sessionStorage: se pierde al cerrar la sesión. */
 export function getStoredRole(): RoleMode {
   try {
     return sessionStorage.getItem(SESSION_KEY) === 'admin' ? 'admin' : 'user'
@@ -45,54 +48,33 @@ export function storeRole(mode: RoleMode): void {
   }
 }
 
-export type AdminLoginResult =
-  | { ok: true }
-  | { ok: false; status: number; offline: boolean }
+/** ¿Hay PIN de administrador configurado en tiempo de build (VITE_ADMIN_PIN_HASH)? */
+export function isAdminPinConfigured(): boolean {
+  const hash = import.meta.env.VITE_ADMIN_PIN_HASH as string | undefined
+  return typeof hash === 'string' && hash.trim().length > 0
+}
+
+export async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(text),
+  )
+  return [...new Uint8Array(digest)]
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+}
 
 /**
- * Valida el PIN en el servidor (POST /api/admin/login, same-origin).
- * `offline: true` si no hubo respuesta de red (sin conexión real).
+ * Verifica el PIN contra VITE_ADMIN_PIN_HASH (SHA-256 en hex), sin red.
+ * Sin hash configurado devuelve true (desarrollo local: la UI lo permite
+ * tras el aviso correspondiente). Sin crypto.subtle devuelve false.
  */
-export async function adminLogin(pin: string): Promise<AdminLoginResult> {
-  let res: Response
-  try {
-    res = await fetch('/api/admin/login', {
-      method: 'POST',
-      credentials: 'same-origin',
-      cache: 'no-store',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ pin }),
-    })
-  } catch {
-    return { ok: false, status: 0, offline: true }
-  }
-  if (res.ok) return { ok: true }
-  return { ok: false, status: res.status, offline: false }
-}
-
-/** ¿Hay una sesión admin válida en el servidor? (GET /api/admin/session). */
-export async function fetchAdminSession(): Promise<boolean> {
-  const res = await fetch('/api/admin/session', {
-    credentials: 'same-origin',
-    cache: 'no-store',
-    headers: { Accept: 'application/json' },
-  })
-  if (!res.ok) return false
-  const data = (await res.json().catch(() => null)) as {
-    authenticated?: unknown
-  } | null
-  return data?.authenticated === true
-}
-
-/** Cierra la sesión admin en el servidor (borra la cookie). */
-export async function adminLogout(): Promise<void> {
-  try {
-    await fetch('/api/admin/logout', {
-      method: 'POST',
-      credentials: 'same-origin',
-      cache: 'no-store',
-    })
-  } catch {
-    // Sin red: el borrado local ya oculta los controles; la cookie caduca sola.
-  }
+export async function verifyAdminPin(pin: string): Promise<boolean> {
+  const expected = (import.meta.env.VITE_ADMIN_PIN_HASH as string | undefined)
+    ?.trim()
+    .toLowerCase()
+  if (!expected) return true
+  if (typeof crypto === 'undefined' || !crypto.subtle) return false
+  const actual = await sha256Hex(pin)
+  return actual.toLowerCase() === expected
 }

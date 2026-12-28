@@ -46,9 +46,15 @@ del PIN de administrador, que nunca sale en texto plano hacia el cliente).
 
 Las funciones de `api/` (login por PIN, sesión, comentarios y bandeja admin)
 se ejecutan en Vercel y usan Postgres vía `DATABASE_URL`. Sin esas variables,
-la app sigue funcionando en modo usuario y en modo local: el formulario deja
-los comentarios en la cola offline del dispositivo y el PIN no se puede
-validar (sin conexión o sin servidor, el modo administrador no se desbloquea).
+la app sigue funcionando igual: el formulario deja los comentarios en la cola
+offline del dispositivo hasta que el servidor esté configurado.
+
+> El **PIN de la app vuelve a validarse en el dispositivo**
+> (`VITE_ADMIN_PIN_HASH`, ver «Variables de entorno»): entrar en modo
+> administrador, el respaldo y las herramientas de Biblias/planes funcionan
+> **sin conexión y sin depender de Vercel**. La sesión del servidor
+> (`ADMIN_PIN_HASH` + `ADMIN_SESSION_SECRET`) solo protege los datos de la
+> bandeja de comentarios en la API.
 
 ### 1. Crear la base de datos y ejecutar el esquema
 
@@ -115,18 +121,31 @@ Después haz **Redeploy** (Deployments → ⋯ → Redeploy). Comprobaciones:
 `ADMIN_PIN_HASH` y `ADMIN_SESSION_SECRET` — ver la sección anterior
 «API de comentarios + PIN en servidor». Son las variables de `.env.example`.
 
-**De build-time (Vite):** solo `VITE_BIBLE_CATALOG_URL`, URL de tu propio
-`catalog.json` (array o `{ "translations": [...] }`) con entradas
-`{id, name, shortName, language, licenseInfo, format: "structured-json", url}`.
-Acepta JSON tipo YouVersion o el formato compacto `.json.gz` de la app. Sin
-ella, el catálogo usa las versiones incluidas + bible.helloao.org.
+**De build-time (Vite):**
 
-> Nota de seguridad: el PIN ya no se valida en el dispositivo. Lo valida el
-> servidor (`POST /api/admin/login`) comparando su SHA-256 con
-> `ADMIN_PIN_HASH` en tiempo constante y emite una cookie `HttpOnly` firmada
-> (HMAC, 4 h). Los endpoints de la bandeja exigen esa cookie (401 sin sesión).
-> Tu biblioteca, Biblias, notas y resaltados siguen viviendo solo en tu
-> dispositivo: el servidor solo guarda los comentarios que envías.
+| Variable | Para qué |
+| --- | --- |
+| `VITE_ADMIN_PIN_HASH` | SHA-256 en hex del PIN que protege el modo administrador **en el dispositivo** (validación local, sin red; funciona offline). Si no está definida (desarrollo local), el admin se activa tras el disparador silencioso, sin pedir PIN. |
+| `VITE_BIBLE_CATALOG_URL` | URL de tu propio `catalog.json` (array o `{ "translations": [...] }`) con entradas `{id, name, shortName, language, licenseInfo, format: "structured-json", url}`. Acepta JSON tipo YouVersion o el formato compacto `.json.gz` de la app. Sin ella, el catálogo usa las versiones incluidas + bible.helloao.org. |
+
+Generar el hash del PIN (solo en tu terminal; nunca escribas el PIN en el repo):
+
+```powershell
+$b = [Text.Encoding]::UTF8.GetBytes('TU_PIN')
+[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($b)).ToLower()
+```
+
+```bash
+node -e "console.log(require('crypto').createHash('sha256').update('TU_PIN').digest('hex'))"
+```
+
+> Nota de seguridad: como antes, el PIN local solo controla qué controles de
+> administración se muestran en el dispositivo (`sessionStorage`, se pierde
+> al cerrar la sesión del navegador); no sustituye la seguridad de un
+> servidor. Los endpoints de datos de la bandeja exigen la cookie de sesión
+> del servidor (401 sin sesión). Tu biblioteca, Biblias, notas y resaltados
+> siguen viviendo solo en tu dispositivo: el servidor solo guarda los
+> comentarios que envías.
 
 ## Notas
 

@@ -51,17 +51,14 @@ function formatMetaValue(value: unknown): string {
   return String(value)
 }
 
-interface Props {
-  /** La sesión dejó de ser válida (401): se sale del modo administrador. */
-  onUnauthorized: () => void
-}
-
 /**
- * Bandeja de recomendaciones SOLO administrador (sesión verificada).
+ * Bandeja de recomendaciones SOLO administrador (modo admin local).
  * Paginación por cursor (20/página) + botón «Cargar más»; nunca carga
  * toda la tabla de una vez. Sin polling: actualización manual.
+ * Si el servidor de comentarios no tiene sesión válida responde 401: se
+ * muestra el error aquí SIN salir del modo administrador local.
  */
-export function AdminFeedbackInbox({ onUnauthorized }: Props) {
+export function AdminFeedbackInbox() {
   const [filter, setFilter] = useState<StatusFilter>('unread')
   const [items, setItems] = useState<AdminFeedbackItem[]>([])
   const [nextCursor, setNextCursor] = useState<string | null>(null)
@@ -94,7 +91,11 @@ export function AdminFeedbackInbox({ onUnauthorized }: Props) {
           headers: { Accept: 'application/json' },
         })
         if (res.status === 401) {
-          onUnauthorized()
+          if (seq === requestSeq.current) {
+            setError(
+              'La bandeja del servidor no está disponible ahora. Tus herramientas de administrador siguen activas.',
+            )
+          }
           return
         }
         if (!res.ok) throw new Error('http')
@@ -121,7 +122,7 @@ export function AdminFeedbackInbox({ onUnauthorized }: Props) {
         }
       }
     },
-    [filter, nextCursor, onUnauthorized],
+    [filter, nextCursor],
   )
 
   // Carga inicial y al cambiar de filtro (recarga desde la primera página).
@@ -152,7 +153,7 @@ export function AdminFeedbackInbox({ onUnauthorized }: Props) {
         body: JSON.stringify({ id: item.id, status }),
       })
       if (res.status === 401) {
-        onUnauthorized()
+        setError('No se pudo actualizar: la bandeja del servidor no está disponible ahora.')
         return
       }
       if (!res.ok) throw new Error('http')
@@ -184,7 +185,7 @@ export function AdminFeedbackInbox({ onUnauthorized }: Props) {
         body: JSON.stringify({ id: item.id }),
       })
       if (res.status === 401) {
-        onUnauthorized()
+        setError('No se pudo eliminar: la bandeja del servidor no está disponible ahora.')
         return
       }
       if (!res.ok) throw new Error('http')

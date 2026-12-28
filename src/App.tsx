@@ -18,7 +18,7 @@ import {
 } from './lib/notify'
 import {
   AppRoleContext,
-  fetchAdminSession,
+  getStoredRole,
   storeRole,
   type RoleMode,
 } from './utils/roleMode'
@@ -58,26 +58,13 @@ export default function App() {
       return false
     }
   })
-  // Rol: 'user' por defecto; 'admin' SOLO con sesión verificada en el
-  // servidor (cookie HttpOnly). Sin conexión no se desbloquea desde caché.
-  const [role, setRoleState] = useState<RoleMode>('user')
+  // Rol local: 'user' por defecto; 'admin' solo en sesión (sessionStorage).
+  // El PIN se valida en el dispositivo (VITE_ADMIN_PIN_HASH): sin red.
+  const [role, setRoleState] = useState<RoleMode>(() => getStoredRole())
   const setRole = (mode: RoleMode) => {
     storeRole(mode)
     setRoleState(mode)
   }
-  useEffect(() => {
-    let cancelled = false
-    void fetchAdminSession()
-      .then((authenticated) => {
-        if (!cancelled && authenticated) setRole('admin')
-      })
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-    // Solo al arrancar: la sesión real la controla el servidor (cookie).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
 
   // Cola offline de comentarios: sincroniza al iniciar, al volver la
   // conexión y al volver a primer plano (sin depender de Background Sync).

@@ -25,7 +25,11 @@ import {
   type HakhamBackup,
 } from '../lib/backup'
 import { todayLocalISO } from '../lib/dates'
-import { adminLogin, adminLogout, useRoleMode } from '../utils/roleMode'
+import {
+  isAdminPinConfigured,
+  useRoleMode,
+  verifyAdminPin,
+} from '../utils/roleMode'
 import { FeedbackSection } from '../components/FeedbackSection'
 import { AdminFeedbackInbox } from '../components/AdminFeedbackInbox'
 
@@ -50,9 +54,9 @@ export function ProgressView() {
   const [showPinEntry, setShowPinEntry] = useState(false)
   const [pinValue, setPinValue] = useState('')
   const [pinError, setPinError] = useState<string | null>(null)
-  const [pinBusy, setPinBusy] = useState(false)
   const versionTapCount = useRef(0)
   const lastVersionTapAt = useRef(0)
+  const pinConfigured = isAdminPinConfigured()
   const backupFileRef = useRef<HTMLInputElement>(null)
 
   if (!plan || !books) {
@@ -132,44 +136,36 @@ export function ProgressView() {
     }
   }
 
+  // PIN local (como antes): se valida en el dispositivo contra
+  // VITE_ADMIN_PIN_HASH, sin red ni servidor. Sin hash configurado
+  // (desarrollo local) se activa directamente.
   const handleActivateAdmin = async () => {
     setPinError(null)
+    if (!pinConfigured) {
+      setRole('admin')
+      setShowPinEntry(false)
+      return
+    }
     if (!pinValue) {
       setPinError('Escribe el PIN de administrador.')
       return
     }
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      setPinError('Se requiere conexión para validar el PIN y abrir el panel de administrador.')
-      return
-    }
-    setPinBusy(true)
-    try {
-      const result = await adminLogin(pinValue)
-      if (result.ok) {
-        setRole('admin')
-        setShowPinEntry(false)
-        setPinValue('')
-      } else if (result.offline) {
-        setPinError(
-          'Se requiere conexión para validar el PIN y abrir el panel de administrador.',
-        )
-      } else if (result.status === 401) {
-        setPinError('PIN incorrecto.')
-      } else {
-        setPinError('No se pudo validar el PIN en este momento. Inténtalo de nuevo.')
-      }
-    } finally {
-      setPinBusy(false)
+    const ok = await verifyAdminPin(pinValue).catch(() => false)
+    if (ok) {
+      setRole('admin')
+      setShowPinEntry(false)
+      setPinValue('')
+    } else {
+      setPinError('PIN incorrecto.')
     }
   }
 
   const handleExitAdmin = () => {
-    // Oculta los controles al instante y cierra la sesión en el servidor.
+    // Oculta los controles al instante (sin llamada de red).
     setRole('user')
     setShowPinEntry(false)
     setPinValue('')
     setPinError(null)
-    void adminLogout()
   }
 
   const handleExport = async () => {
@@ -385,10 +381,10 @@ export function ProgressView() {
           se muestra ningún correo ni referencia a la bandeja). */}
       <FeedbackSection />
 
-      {/* Bandeja de recomendaciones: solo con sesión admin verificada. */}
-      {isAdmin && (
-        <AdminFeedbackInbox onUnauthorized={() => setRole('user')} />
-      )}
+      {/* Bandeja de recomendaciones: solo en modo administrador (local).
+          Si el servidor de comentarios no responde/sin sesión, la propia
+          bandeja muestra el error sin salir del modo administrador. */}
+      {isAdmin && <AdminFeedbackInbox />}
 
       {/* Respaldo local: SOLO administrador (en modo usuario no se renderiza). */}
       {isAdmin && (
@@ -534,12 +530,12 @@ export function ProgressView() {
               <div className="flex gap-2">
                 <button
                   type="button"
-                  disabled={!pinValue || pinBusy}
+                  disabled={pinConfigured && !pinValue}
                   onClick={() => void handleActivateAdmin()}
                   className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#1A1513] px-4 text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-40"
                 >
                   <Lock className="h-4 w-4" />
-                  {pinBusy ? 'Validando…' : 'Activar'}
+                  Activar
                 </button>
                 <button
                   type="button"
