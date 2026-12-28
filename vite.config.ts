@@ -19,7 +19,7 @@ export default defineConfig({
         orientation: 'portrait',
         lang: 'es',
         theme_color: '#1A1513',
-        background_color: '#1A1513',
+        background_color: '#10100F',
         start_url: '/',
         scope: '/',
         categories: ['books', 'reference'],

@@ -8,12 +8,12 @@ interface SplashScreenProps {
 }
 
 /**
- * Pantalla de inicio animada con el arte oficial (public/splash.jpg).
- * Fondo muestreado exacto del arte (#10100F) para que no se vea ningún borde.
- * Coreografía GPU (transform/opacity): entrada serena ~0,65 s, respiro con un
- * destello diagonal sutil y salida elegante hasta ~1,4 s. Respeta
- * prefers-reduced-motion (~300 ms estático) y se puede omitir tocando.
- * Permanece hasta que la app esté lista, con tope de seguridad de 4,5 s.
+ * Splash de arranque: SOLO el logotipo oficial (public/logo.png, transparente),
+ * centrado sobre el fondo oscuro muestreado del arte (#10100F) para fundirse
+ * con el splash que genera el sistema desde el manifest (sin doble aparición).
+ * Duración total ~1 s (entrada serena + salida breve), animación solo GPU
+ * (transform/opacity). Con prefers-reduced-motion: logo estático ~300 ms.
+ * Tocar omite. Permanece hasta que la app esté lista, con tope de seguridad.
  */
 export function SplashScreen({ ready, onExited }: SplashScreenProps) {
   const [leaving, setLeaving] = useState(false)
@@ -30,11 +30,11 @@ export function SplashScreen({ ready, onExited }: SplashScreenProps) {
     return () => clearTimeout(safety)
   }, [])
 
-  // Sale cuando la app está lista Y ya transcurrió la pausa mínima
-  // (la salida de ~0,45 s completa el total de ~1,4 s de la coreografía).
+  // Sale cuando la app está lista Y transcurrió el mínimo en pantalla
+  // (salida de ~0,45 s después: total ≈ 1 s).
   useEffect(() => {
     if (!ready || leaving) return
-    const minDuration = reduced ? 300 : 950
+    const minDuration = reduced ? 300 : 550
     const elapsed = Date.now() - startRef.current
     const wait = Math.max(0, minDuration - elapsed)
     const timer = setTimeout(() => setLeaving(true), wait)
@@ -44,7 +44,7 @@ export function SplashScreen({ ready, onExited }: SplashScreenProps) {
   // Tras la transición de salida, se retira del DOM.
   useEffect(() => {
     if (!leaving) return
-    const timer = setTimeout(onExited, reduced ? 300 : 480)
+    const timer = setTimeout(onExited, reduced ? 300 : 450)
     return () => clearTimeout(timer)
   }, [leaving, reduced, onExited])
 
@@ -54,16 +54,16 @@ export function SplashScreen({ ready, onExited }: SplashScreenProps) {
       onClick={() => {
         if (!leaving) setLeaving(true)
       }}
-      className={`fixed inset-0 z-[100] overflow-hidden ${
+      className={`fixed inset-0 z-[100] flex items-center justify-center overflow-hidden ${
         leaving ? 'splash-exit pointer-events-none' : ''
       }`}
       style={{ backgroundColor: '#10100F' }}
     >
       <img
-        src="/splash.jpg"
-        alt="Hakham — Sabiduría Diaria"
+        src="/logo.png"
+        alt="Hakham"
         draggable={false}
-        className="splash-enter absolute inset-0 h-full w-full object-cover"
+        className="splash-enter w-[52vw] max-w-[200px] object-contain"
       />
       {!reduced && (
         <div
