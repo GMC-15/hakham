@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { CloudOff, RotateCcw, Trash2 } from 'lucide-react'
 import { BottomNav, type TabId } from './components/Layout/BottomNav'
 import { Header } from './components/Layout/Header'
 import { InstallPrompt } from './components/InstallPrompt'
@@ -47,33 +48,86 @@ export default function App() {
     setRoleState(mode)
   }
 
+  const [dbError, setDbError] = useState(false)
+  const [confirmReset, setConfirmReset] = useState(false)
+  const resetBusy = useRef(false)
+
   useEffect(() => {
     let cancelled = false
     void (async () => {
-      // ORDEN CRÍTICO: primero leer la actividad PREVIA y calcular los días
-      // de ausencia; solo después actualizar lastActiveDate a hoy.
-      const prev = await hakhamDB.settings.get(1).catch(() => undefined)
-      const today = todayLocalISO()
-      const snapshot: ActivitySnapshot = {
-        daysSinceActive: prev?.lastActiveDate
-          ? daysBetweenLocalISO(prev.lastActiveDate, today)
-          : null,
-        daysSinceBibleRead: prev?.lastBibleReadDate
-          ? daysBetweenLocalISO(prev.lastBibleReadDate, today)
-          : null,
+      try {
+        // ORDEN CRÍTICO: primero leer la actividad PREVIA y calcular los días
+        // de ausencia; solo después actualizar lastActiveDate a hoy.
+        // Si la BD no abre en 8 s (p. ej. bloqueada por otra pestaña con una
+        // versión anterior en iOS), mostramos la pantalla de recuperación en
+        // vez de quedarnos en «Cargando» para siempre.
+        const openProbe = Promise.race([
+          hakhamDB.settings.get(1),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error('db-open-timeout')), 8000),
+          ),
+        ])
+        const prev = await openProbe
+        const today = todayLocalISO()
+        const snapshot: ActivitySnapshot = {
+          daysSinceActive: prev?.lastActiveDate
+            ? daysBetweenLocalISO(prev.lastActiveDate, today)
+            : null,
+          daysSinceBibleRead: prev?.lastBibleReadDate
+            ? daysBetweenLocalISO(prev.lastBibleReadDate, today)
+            : null,
+        }
+        if (!cancelled) setStartupActivity(snapshot)
+
+        await ensureSeeded()
+        await updateSettings({ lastActiveDate: today })
+        if (prev) await trySendInactivityNotification(prev, snapshot)
+      } catch {
+        if (!cancelled) setDbError(true)
+      } finally {
+        if (!cancelled) setReady(true)
       }
-      if (!cancelled) setStartupActivity(snapshot)
-
-      await ensureSeeded().catch(() => undefined)
-      await updateSettings({ lastActiveDate: today }).catch(() => undefined)
-      if (prev) await trySendInactivityNotification(prev, snapshot)
-
-      if (!cancelled) setReady(true)
     })()
     return () => {
       cancelled = true
     }
   }, [])
+
+  /** Borrado total de datos locales (último recurso) y reinicio limpio de la PWA. */
+  const resetLocalData = async () => {
+    if (resetBusy.current) return
+    resetBusy.current = true
+    try {
+      hakhamDB.close()
+    } catch {
+      // Ya estaba cerrada.
+    }
+    await new Promise<void>((resolve) => {
+      try {
+        const del = indexedDB.deleteDatabase('hakham-db')
+        del.onsuccess = () => resolve()
+        del.onerror = () => resolve()
+        del.onblocked = () => resolve()
+      } catch {
+        resolve()
+      }
+    })
+    try {
+      const regs = await navigator.serviceWorker?.getRegistrations()
+      if (regs) await Promise.all(regs.map((r) => r.unregister()))
+      const cacheKeys = await caches.keys()
+      await Promise.all(cacheKeys.map((k) => caches.delete(k)))
+    } catch {
+      // Sin Service Worker disponible: se recarga igualmente.
+    }
+    try {
+      localStorage.clear()
+      sessionStorage.clear()
+    } catch {
+      // Sin almacenamiento: la recarga continúa.
+    }
+    window.location.reload()
+  }
 
   const content =
     bibleReader !== null ? (
@@ -147,7 +201,51 @@ export default function App() {
 
   return (
     <AppRoleContext.Provider value={{ role, isAdmin: role === 'admin', setRole }}>
-      {content}
+      {dbError ? (
+        <div className="flex min-h-dvh items-center justify-center bg-[#F9F6F0] px-4 text-stone-900">
+          <div className="w-full max-w-md rounded-3xl border border-stone-200 bg-white p-6 text-center shadow-sm">
+            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 text-amber-800">
+              <CloudOff className="h-7 w-7" />
+            </span>
+            <h1 className="mt-4 font-serif text-xl font-semibold">
+              Hakham no pudo abrir tus datos locales
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-stone-600">
+              Puede ocurrir si quedó abierta otra pestaña de Hakham con una versión anterior, si
+              el almacenamiento del dispositivo está lleno o si los datos locales se dañaron.
+              Cierra las demás pestañas de Hakham y reintenta; si sigue igual, borra los datos
+              locales y empezarás de cero (tu plan, libros y Biblias se descargarán de nuevo).
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#1A1513] px-4 text-sm font-semibold text-white active:bg-stone-800"
+            >
+              <RotateCcw className="h-5 w-5" />
+              Reintentar
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (confirmReset) void resetLocalData()
+                else setConfirmReset(true)
+              }}
+              className={`mt-2.5 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-semibold ${
+                confirmReset
+                  ? 'bg-red-600 text-white active:bg-red-700'
+                  : 'border-2 border-red-200 bg-red-50 text-red-700 active:bg-red-100'
+              }`}
+            >
+              <Trash2 className="h-5 w-5" />
+              {confirmReset
+                ? 'Confirmar: borrar todo y reiniciar'
+                : 'Borrar datos locales y empezar de cero'}
+            </button>
+          </div>
+        </div>
+      ) : (
+        content
+      )}
     </AppRoleContext.Provider>
   )
 }
