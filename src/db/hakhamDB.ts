@@ -132,6 +132,25 @@ export interface BookDailyLogRecord {
   updatedAt: number
 }
 
+/**
+ * Comentario/recomendación guardado en el dispositivo esperando envío.
+ * `clientRequestId` es la clave de idempotencia en el servidor (UUID):
+ * si el envío se reintenta, el servidor no duplica la fila.
+ */
+export interface FeedbackOutboxRecord {
+  id?: number
+  clientRequestId: string
+  category: string
+  message: string
+  contact: string | null
+  /** Metadatos técnicos anónimos opt-in (app/plataforma/PWA/plan/Biblia). */
+  meta: Record<string, string | boolean> | null
+  status: 'pending'
+  attempts: number
+  createdAt: number
+  lastAttemptAt?: number | null
+}
+
 /** Ajustes de lectura (fila única, id = 1). */
 export interface HakhamSettings {
   id: number
@@ -200,6 +219,7 @@ export class HakhamDB extends Dexie {
   bibleChapters!: Table<BibleChapterRecord, string>
   bibleReadProgress!: Table<BibleReadProgressRecord, string>
   bookDailyLogs!: Table<BookDailyLogRecord, string>
+  feedbackOutbox!: Table<FeedbackOutboxRecord, number>
 
   constructor() {
     super('hakham-db')
@@ -261,6 +281,19 @@ export class HakhamDB extends Dexie {
       bibleChapters: 'id, textId, [textId+bookId+chapter], bookId',
       bibleReadProgress: 'id, textId, [textId+bookId+chapter], bookId, updatedAt',
       bookDailyLogs: 'id, bookId, date, [bookId+date]',
+    })
+    // v7: cola offline de comentarios (feedbackOutbox). Solo añade la tabla;
+    // todos los datos de v6 quedan intactos.
+    this.version(7).stores({
+      biblePlan: 'id, completed',
+      books: '++id, category, createdAt',
+      settings: 'id',
+      bibleHighlights: '++id, [bookId+chapter], color, createdAt, versionId',
+      bibleTexts: '++id, &versionId',
+      bibleChapters: 'id, textId, [textId+bookId+chapter], bookId',
+      bibleReadProgress: 'id, textId, [textId+bookId+chapter], bookId, updatedAt',
+      bookDailyLogs: 'id, bookId, date, [bookId+date]',
+      feedbackOutbox: '++id, &clientRequestId, status, createdAt',
     })
   }
 }

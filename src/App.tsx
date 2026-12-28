@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { CloudOff, RotateCcw, Trash2 } from 'lucide-react'
+import { CheckCircle2, CloudOff, RotateCcw, Trash2, X } from 'lucide-react'
 import { BottomNav, type TabId } from './components/Layout/BottomNav'
 import { Header } from './components/Layout/Header'
 import { InstallPrompt } from './components/InstallPrompt'
@@ -18,10 +18,15 @@ import {
 } from './lib/notify'
 import {
   AppRoleContext,
-  getStoredRole,
+  fetchAdminSession,
   storeRole,
   type RoleMode,
 } from './utils/roleMode'
+import {
+  FEEDBACK_SENT_MESSAGE,
+  initFeedbackSync,
+  onFeedbackSent,
+} from './services/feedbackSync'
 
 // El lector (marked + pdf.js) se carga solo al abrir un libro: arranque móvil más ligero.
 const ReaderView = lazy(() =>
@@ -53,12 +58,49 @@ export default function App() {
       return false
     }
   })
-  // Rol local: 'user' por defecto; 'admin' solo en sesión (sessionStorage).
-  const [role, setRoleState] = useState<RoleMode>(() => getStoredRole())
+  // Rol: 'user' por defecto; 'admin' SOLO con sesión verificada en el
+  // servidor (cookie HttpOnly). Sin conexión no se desbloquea desde caché.
+  const [role, setRoleState] = useState<RoleMode>('user')
   const setRole = (mode: RoleMode) => {
     storeRole(mode)
     setRoleState(mode)
   }
+  useEffect(() => {
+    let cancelled = false
+    void fetchAdminSession()
+      .then((authenticated) => {
+        if (!cancelled && authenticated) setRole('admin')
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+    // Solo al arrancar: la sesión real la controla el servidor (cookie).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Cola offline de comentarios: sincroniza al iniciar, al volver la
+  // conexión y al volver a primer plano (sin depender de Background Sync).
+  const [feedbackToast, setFeedbackToast] = useState<string | null>(null)
+  const feedbackToastTimer = useRef<number | null>(null)
+  useEffect(() => {
+    if (!ready) return
+    const unsubscribe = onFeedbackSent(() => {
+      setFeedbackToast(FEEDBACK_SENT_MESSAGE)
+      if (feedbackToastTimer.current !== null) {
+        window.clearTimeout(feedbackToastTimer.current)
+      }
+      feedbackToastTimer.current = window.setTimeout(() => {
+        setFeedbackToast(null)
+        feedbackToastTimer.current = null
+      }, 6000)
+    })
+    const cleanupSync = initFeedbackSync()
+    return () => {
+      unsubscribe()
+      cleanupSync()
+    }
+  }, [ready])
 
   const [dbError, setDbError] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
@@ -270,6 +312,25 @@ export default function App() {
         </div>
       ) : (
         content
+      )}
+      {feedbackToast && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[90] flex justify-center px-4">
+          <div
+            role="status"
+            className="pointer-events-auto flex w-full max-w-md items-center gap-2 rounded-2xl bg-[#1A1513] px-4 py-3 text-sm font-medium text-white shadow-2xl"
+          >
+            <CheckCircle2 className="h-5 w-5 shrink-0 text-[#E99313]" />
+            <span className="flex-1">{feedbackToast}</span>
+            <button
+              type="button"
+              aria-label="Cerrar aviso"
+              onClick={() => setFeedbackToast(null)}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full active:bg-stone-800"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
       )}
       {!splashGone && (
         <SplashScreen

@@ -5,11 +5,15 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/((?!assets/|icons/|sw\\.js$|registerSW\\.js$|manifest\\.json$|workbox-|favicon\\.svg$|apple-touch-icon\\.png$|.*\\.(?:mjs|wasm|png|svg|ico|json|js|css)$).*)",
+      "source": "/((?!api/|assets/|icons/|sw\\.js$|registerSW\\.js$|manifest\\.json$|workbox-|favicon\\.svg$|apple-touch-icon\\.png$|.*\\.(?:mjs|wasm|png|svg|ico|json|js|css)$).*)",
       "destination": "/index.html"
     }
   ],
   "headers": [
+    {
+      "source": "/api/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "no-store" }]
+    },
     {
       "source": "/sw.js",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }]

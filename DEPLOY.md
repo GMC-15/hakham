@@ -3,7 +3,9 @@
 Hakham es una SPA + PWA: se compila con Vite a `dist/` y se sirve por HTTPS
 (obligatorio para Service Workers e instalación). Los datos del usuario
 (libros, Biblias, progreso, resaltados) viven **en su dispositivo**
-(IndexedDB): nunca se suben al servidor.
+(IndexedDB): nunca se suben al servidor. Lo único que viaja al servidor son
+los comentarios/recomendaciones que envíes desde Progreso (y la validación
+del PIN de administrador, que nunca sale en texto plano hacia el cliente).
 
 ## Antes de desplegar
 
@@ -40,6 +42,64 @@ Hakham es una SPA + PWA: se compila con Vite a `dist/` y se sirve por HTTPS
      `.mjs`, `.wasm`, `.png`, `.svg`, `.ico`, `.json`, `.js`, `.css`).
    - Mismas cabeceras de caché y tipos que en Netlify.
 
+## API de comentarios + PIN en servidor (Neon/Supabase + Vercel)
+
+Las funciones de `api/` (login por PIN, sesión, comentarios y bandeja admin)
+se ejecutan en Vercel y usan Postgres vía `DATABASE_URL`. Sin esas variables,
+la app sigue funcionando en modo usuario y en modo local: el formulario deja
+los comentarios en la cola offline del dispositivo y el PIN no se puede
+validar (sin conexión o sin servidor, el modo administrador no se desbloquea).
+
+### 1. Crear la base de datos y ejecutar el esquema
+
+1. En [neon.tech](https://neon.tech) (o Supabase), crea un proyecto Postgres.
+2. En Vercel → tu proyecto → **Storage → Create Database** puedes conectar
+   Neon/Supabase al proyecto; Vercel inyecta `DATABASE_URL` automáticamente si
+   eliges esa vía.
+3. Abre el **SQL Editor** de Neon/Supabase y ejecuta una vez el contenido de
+   `api/schema.sql` (idempotente, no borra datos). Crea la tabla
+   `feedback_messages` con sus índices de paginación por cursor.
+
+### 2. Generar el hash del PIN y el secreto de sesión (en local)
+
+No escribas el PIN en ningún archivo del repo: ejecútalo solo en tu terminal
+y pega únicamente el resultado en Vercel.
+
+```bash
+# Hash SHA-256 del PIN (sustituye TU_PIN en la terminal, no en un archivo):
+node -e "console.log(require('crypto').createHash('sha256').update('TU_PIN').digest('hex'))"
+
+# Secreto largo y aleatorio para firmar la cookie de sesión:
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
+
+PowerShell (solo el hash):
+
+```powershell
+$b = [Text.Encoding]::UTF8.GetBytes('TU_PIN')
+[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($b)).ToLower()
+```
+
+### 3. Variables en Vercel y redeploy
+
+En Vercel → **Settings → Environment Variables** define (solo servidor, sin
+prefijo `VITE_`):
+
+| Variable | Valor |
+| --- | --- |
+| `DATABASE_URL` | cadena de conexión de Neon/Supabase |
+| `ADMIN_PIN_HASH` | salida del comando de hash del paso 2 (64 hex) |
+| `ADMIN_SESSION_SECRET` | salida del comando de secreto del paso 2 |
+
+Después haz **Redeploy** (Deployments → ⋯ → Redeploy). Comprobaciones:
+
+1. `GET /api/admin/feedback` sin sesión devuelve `401`.
+2. Envía un comentario desde Progreso: aparece confirmación al instante
+   («Su comentario ha sido enviado correctamente.») y, con el PIN correcto,
+   en la bandeja del administrador.
+3. Sin conexión, el comentario queda en la cola offline y se envía una sola
+   vez al reconectar (idempotencia por `client_request_id`).
+
 ## Verificación tras desplegar
 
 1. Abre la URL de producción y confirma que carga la app (HTTPS ✓).
@@ -49,39 +109,24 @@ Hakham es una SPA + PWA: se compila con Vite a `dist/` y se sirve por HTTPS
 4. Instálala: Android/Chrome → «Instalar app»; iPhone/Safari → **Compartir →
    Añadir a pantalla de inicio** (es el aviso que la propia app muestra en iOS).
 
-## Variables de entorno (opcionales)
+## Variables de entorno
 
-Son variables de **build-time** de Vite: quedan incrustadas en el bundle al
-compilar, así que cambiarlas requiere un nuevo despliegue. Sin ellas, la app
-funciona igual (modo usuario por defecto; catálogo con las versiones incluidas
-y bible.helloao.org).
+**De servidor (solo Vercel, nunca en el bundle):** `DATABASE_URL`,
+`ADMIN_PIN_HASH` y `ADMIN_SESSION_SECRET` — ver la sección anterior
+«API de comentarios + PIN en servidor». Son las variables de `.env.example`.
 
-| Variable | Para qué | Ejemplo |
-| --- | --- | --- |
-| `VITE_ADMIN_PIN_HASH` | SHA-256 en hex del PIN que protege el modo administrador (nunca el PIN en texto plano). Si no está definida (desarrollo local), el admin se activa tras un aviso, sin contraseña. | `VITE_ADMIN_PIN_HASH=ab12…` (64 hex) |
-| `VITE_BIBLE_CATALOG_URL` | URL de tu propio `catalog.json` (array o `{ "translations": [...] }`) con entradas `{id, name, shortName, language, licenseInfo, format: "structured-json", url}`. Acepta JSON tipo YouVersion o el formato compacto `.json.gz` de la app. | `https://tu-cdn.com/catalog.json` |
+**De build-time (Vite):** solo `VITE_BIBLE_CATALOG_URL`, URL de tu propio
+`catalog.json` (array o `{ "translations": [...] }`) con entradas
+`{id, name, shortName, language, licenseInfo, format: "structured-json", url}`.
+Acepta JSON tipo YouVersion o el formato compacto `.json.gz` de la app. Sin
+ella, el catálogo usa las versiones incluidas + bible.helloao.org.
 
-Generar el hash del PIN:
-
-```powershell
-# PowerShell
-$b = [Text.Encoding]::UTF8.GetBytes('TU_PIN')
-[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($b)).ToLower()
-```
-
-```bash
-# Node
-node -e "console.log(require('crypto').createHash('sha256').update('TU_PIN').digest('hex'))"
-```
-
-Copia `.env.example` a `.env` en local para probarlas (`.env*` está en
-`.gitignore`, salvo `.env.example`). En Netlify/Vercel defínelas en
-*Settings → Environment Variables* del proyecto.
-
-> Nota de seguridad: al ser una PWA 100 % local sin backend, el PIN solo
-> controla qué controles de administración se muestran en el dispositivo; no
-> sustituye la seguridad de un servidor. El estado admin vive solo en
-> `sessionStorage` (se cierra al terminar la sesión del navegador).
+> Nota de seguridad: el PIN ya no se valida en el dispositivo. Lo valida el
+> servidor (`POST /api/admin/login`) comparando su SHA-256 con
+> `ADMIN_PIN_HASH` en tiempo constante y emite una cookie `HttpOnly` firmada
+> (HMAC, 4 h). Los endpoints de la bandeja exigen esa cookie (401 sin sesión).
+> Tu biblioteca, Biblias, notas y resaltados siguen viviendo solo en tu
+> dispositivo: el servidor solo guarda los comentarios que envías.
 
 ## Notas
 
