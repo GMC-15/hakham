@@ -5,6 +5,8 @@ import { Header } from './components/Layout/Header'
 import { InstallPrompt } from './components/InstallPrompt'
 import { ensureSeeded, hakhamDB, updateSettings } from './db/hakhamDB'
 import { BibleView, type BibleSubtab } from './pages/BibleView'
+import { OnboardingFlow } from './components/OnboardingFlow'
+import { useLiveQuery } from './hooks/useLiveQuery'
 import { BooksView } from './pages/BooksView'
 import { ProgressView } from './pages/ProgressView'
 import { TodayView } from './pages/TodayView'
@@ -40,6 +42,7 @@ export default function App() {
   const [ready, setReady] = useState(false)
   const [startupActivity, setStartupActivity] = useState<ActivitySnapshot | null>(null)
   const [bibleSubtab, setBibleSubtab] = useState<BibleSubtab>('plan')
+  const settingsRow = useLiveQuery(() => hakhamDB.settings.get(1), [])
   const [bibleImportHint, setBibleImportHint] = useState(false)
   // Rol local: 'user' por defecto; 'admin' solo en sesión (sessionStorage).
   const [role, setRoleState] = useState<RoleMode>(() => getStoredRole())
@@ -129,8 +132,21 @@ export default function App() {
     window.location.reload()
   }
 
-  const content =
-    bibleReader !== null ? (
+  const showOnboarding =
+    ready &&
+    !dbError &&
+    settingsRow !== undefined &&
+    settingsRow.onboardingCompleted !== true
+
+  const content = showOnboarding ? (
+    <OnboardingFlow
+      onComplete={() => undefined}
+      initialAnnualGoal={settingsRow?.annualBookGoal ?? 5}
+      initialActiveTextId={settingsRow?.activeBibleTextId ?? null}
+      initialPlanStartDate={settingsRow?.planStartDate ?? null}
+      remindersEnabled={settingsRow?.remindersEnabled === true}
+    />
+  ) : bibleReader !== null ? (
       <Suspense
         fallback={
           <div className="flex min-h-dvh items-center justify-center bg-[#1A1513] text-stone-300">

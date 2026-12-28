@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie'
-import { INITIAL_30_DAYS } from '../data/chronologicalPlan'
+import { generatePlanDays } from '../lib/readingPlans'
 
 export type ReaderTheme = 'light' | 'sepia' | 'charcoal' | 'oled'
 export type ReaderFontFamily = 'serif' | 'sans'
@@ -169,6 +169,13 @@ export interface HakhamSettings {
   /** Último libro abierto en el lector (para "Continuar lectura" en Hoy). */
   lastOpenedBookId?: number | null
   lastOpenedAt?: number | null
+  /** Recorrido de primera vez completado (false solo en instalaciones nuevas). */
+  onboardingCompleted?: boolean
+  onboardingCompletedAt?: number
+  /** Fecha de inicio del plan activo (local YYYY-MM-DD). */
+  planStartDate?: string
+  /** La migración al plan 2027 ya se aplicó en este dispositivo. */
+  plan2027Migrated?: boolean
 }
 
 export const DEFAULT_SETTINGS: HakhamSettings = {
@@ -180,6 +187,8 @@ export const DEFAULT_SETTINGS: HakhamSettings = {
   warmDimmer: 15,
   annualBookGoal: 12,
   remindersEnabled: false,
+  onboardingCompleted: false,
+  planStartDate: '2027-01-01',
 }
 
 export class HakhamDB extends Dexie {
@@ -232,6 +241,18 @@ export class HakhamDB extends Dexie {
     // bibleHighlights y `pdfZoom`/`pdfTrimMargins` en settings; color nullable).
     // Mismos índices que v4: solo se añaden campos, sin borrar datos.
     this.version(5).stores({
+      biblePlan: 'id, completed',
+      books: '++id, category, createdAt',
+      settings: 'id',
+      bibleHighlights: '++id, [bookId+chapter], color, createdAt, versionId',
+      bibleTexts: '++id, &versionId',
+      bibleChapters: 'id, textId, [textId+bookId+chapter], bookId',
+      bibleReadProgress: 'id, textId, [textId+bookId+chapter], bookId, updatedAt',
+      bookDailyLogs: 'id, bookId, date, [bookId+date]',
+    })
+    // v6: campos nuevos en settings (onboarding, inicio del plan) y notas en
+    // resaltados ya existentes; mismos índices, sin borrar datos.
+    this.version(6).stores({
       biblePlan: 'id, completed',
       books: '++id, category, createdAt',
       settings: 'id',
@@ -322,6 +343,67 @@ async function repairPsalmsBookId(): Promise<void> {
   }
 }
 
+/**
+ * Migración al plan propio «Año Cronológico 2027 · Hakham» (una sola vez):
+ * si el plan activo era el predeterminado (siembra inicial o catálogo
+ * 'cronologico-365'), se reemplazan textos/rangos por los del 2027
+ * preservando días completados y notas por id. Si el usuario eligió otro plan
+ * del catálogo, no se toca. Resaltados, libros y settings se conservan siempre.
+ */
+async function migrateDefaultPlanTo2027(): Promise<void> {
+  const row = await hakhamDB.settings.get(1)
+  if (!row || row.plan2027Migrated) return
+  const activePlanId = row.activePlanId
+  const isDefaultPlan =
+    !activePlanId ||
+    activePlanId === 'cronologico-365' ||
+    activePlanId === 'ano-cronologico-2027'
+  if (!isDefaultPlan) {
+    await hakhamDB.settings.update(1, { plan2027Migrated: true })
+    return
+  }
+  const existing = await hakhamDB.biblePlan.orderBy('id').toArray()
+  const byId = new Map(existing.map((d) => [d.id, d]))
+  const fresh = generatePlanDays('ano-cronologico-2027')
+  const merged = fresh.map((day) => {
+    const prev = byId.get(day.id)
+    return prev ? { ...day, completed: prev.completed, notes: prev.notes } : day
+  })
+  await hakhamDB.transaction('rw', [hakhamDB.biblePlan, hakhamDB.settings], async () => {
+    await hakhamDB.biblePlan.clear()
+    await hakhamDB.biblePlan.bulkAdd(merged)
+    await hakhamDB.settings.put({
+      ...row,
+      activePlanId: 'ano-cronologico-2027',
+      plan2027Migrated: true,
+    })
+  })
+}
+
+/**
+ * Usuarios ya existentes (con progreso, libros o Biblias) no deben ver el
+ * recorrido de primera vez: se marca completado en la migración. Las
+ * instalaciones nuevas nacen con onboardingCompleted=false (DEFAULT_SETTINGS).
+ */
+async function markExistingUsersOnboarded(): Promise<void> {
+  const row = await hakhamDB.settings.get(1)
+  // Instalaciones nuevas nacen con false y sin progreso: el recorrido debe mostrarse.
+  // Usuarios previos (progreso/libros/Biblias) no deben verlo: se marca completado.
+  if (!row || row.onboardingCompleted === true) return
+  const plan = await hakhamDB.biblePlan.toArray()
+  const hasProgress =
+    plan.some((d) => d.completed) ||
+    (await hakhamDB.books.count()) > 0 ||
+    (await hakhamDB.bibleTexts.count()) > 0 ||
+    (await hakhamDB.bibleHighlights.count()) > 0
+  if (hasProgress) {
+    await hakhamDB.settings.update(1, {
+      onboardingCompleted: true,
+      onboardingCompletedAt: Date.now(),
+    })
+  }
+}
+
 export async function ensureSeeded(): Promise<void> {
   await repairPsalmsBookId().catch(() => undefined)
   const settingsCount = await hakhamDB.settings.count()
@@ -330,8 +412,10 @@ export async function ensureSeeded(): Promise<void> {
   }
   const planCount = await hakhamDB.biblePlan.count()
   if (planCount === 0) {
-    await hakhamDB.biblePlan.bulkPut(INITIAL_30_DAYS)
+    await hakhamDB.biblePlan.bulkPut(generatePlanDays('ano-cronologico-2027'))
   }
+  await migrateDefaultPlanTo2027().catch(() => undefined)
+  await markExistingUsersOnboarded().catch(() => undefined)
 }
 
 /** Actualiza los ajustes de lectura creando la fila si faltara. */

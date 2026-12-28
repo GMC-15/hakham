@@ -1,5 +1,6 @@
 import type { BiblePlanDay } from '../db/hakhamDB'
 import { CANONICAL_BOOKS } from './passageParser.ts'
+import { PLAN_2027_RAW, PLAN_2027_TITLE } from '../data/chronologicalPlan.ts'
 
 /**
  * Planes de lectura generados localmente con los esquemas clásicos de
@@ -148,7 +149,29 @@ export interface ReadingPlanDef {
   generate: () => BiblePlanDay[]
 }
 
+const MONTH_ABBR = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+
 export const READING_PLANS: ReadingPlanDef[] = [
+  {
+    id: 'ano-cronologico-2027',
+    name: PLAN_2027_TITLE,
+    description:
+      'Plan propio de Hakham: lectura diaria de Génesis a Apocalipsis siguiendo el desarrollo de la historia bíblica, del 1 de enero al 31 de diciembre de 2027 (365 días · 66 libros · 1.189 capítulos).',
+    durationDays: 365,
+    categoryLabel: 'Anual · 2027 · ~3,3 cap./día',
+    sourceNote: 'Plan Hakham · Año Bíblico Cronológico 2027 (1 ene – 31 dic 2027)',
+    generate: () =>
+      PLAN_2027_RAW.map((raw, i) => {
+        const date = new Date(2027, 0, i + 1)
+        return {
+          id: i + 1,
+          dateLabel: `Día ${i + 1} · ${date.getDate()} ${MONTH_ABBR[date.getMonth()]}`,
+          passages: raw.split(';').map((s) => s.trim()).filter(Boolean),
+          completed: false,
+          notes: '',
+        }
+      }),
+  },
   {
     id: 'cronologico-365',
     name: 'Cronológico en un Año',

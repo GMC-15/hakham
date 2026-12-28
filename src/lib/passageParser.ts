@@ -118,12 +118,16 @@ const MATCHERS: BookMatcher[] = CANONICAL_BOOKS.flatMap((book) =>
  * "Génesis 1:1–2:25", "Job 38:1–39:30", "Génesis 12:1–9",
  * "Salmos 23", "Mateo 5–7", "1 Samuel 15:1-20". Devuelve null si no la reconoce.
  */
+function findBookMatcher(normalized: string): BookMatcher | undefined {
+  return MATCHERS.find(
+    (m) => normalized === m.key || normalized.startsWith(`${m.key} `),
+  )
+}
+
 export function parsePassage(input: string): ParsedPassage | null {
   const withAsciiDashes = input.replace(/[–—]/g, '-').trim()
   const normalized = normalizeForMatch(withAsciiDashes)
-  const matcher = MATCHERS.find(
-    (m) => normalized === m.key || normalized.startsWith(`${m.key} `),
-  )
+  const matcher = findBookMatcher(normalized)
   if (!matcher) return null
   const rest = normalized.slice(matcher.key.length).trim()
   const { bookId, name: bookName } = matcher.book
@@ -164,10 +168,59 @@ export function parsePassage(input: string): ParsedPassage | null {
   return null
 }
 
-/** Parsea la lista de pasajes de un día, omitiendo los no reconocidos. */
+/**
+ * Expande una lista del mismo libro: "Salmos 54 y 63",
+ * "Salmos 122, 124, 131, 133 y 138", "Salmos 132, 134-136".
+ * Cada token (capítulo, rango o versículo suelto) se vuelve su propio pasaje.
+ */
+function expandSameBookList(segment: string): ParsedPassage[] {
+  const normalized = normalizeForMatch(segment.replace(/[–—]/g, '-'))
+  const matcher = findBookMatcher(normalized)
+  if (!matcher) return []
+  const rest = normalized.slice(matcher.key.length).trim()
+  const tokens = rest
+    .split(/,\s*|\s+y\s+/)
+    .map((t) => t.trim())
+    .filter(Boolean)
+  if (tokens.length <= 1) return []
+
+  const { bookId, name: bookName } = matcher.book
+  const out: ParsedPassage[] = []
+  for (const token of tokens) {
+    const verseRange = /^(\d+):(\d+)(?:-(\d+))?$/.exec(token)
+    if (verseRange) {
+      const startChapter = Number(verseRange[1])
+      const startVerse = Number(verseRange[2])
+      const endVerse = verseRange[3] !== undefined ? Number(verseRange[3]) : startVerse
+      out.push({ bookId, bookName, startChapter, startVerse, endChapter: startChapter, endVerse })
+      continue
+    }
+    const chapterRange = /^(\d+)(?:-(\d+))?$/.exec(token)
+    if (chapterRange) {
+      const startChapter = Number(chapterRange[1])
+      const endChapter =
+        chapterRange[2] !== undefined ? Number(chapterRange[2]) : startChapter
+      out.push({ bookId, bookName, startChapter, startVerse: 1, endChapter, endVerse: null })
+      continue
+    }
+    return []
+  }
+  return out
+}
+
+/**
+ * Parsea la lista de pasajes de un día, omitiendo los no reconocidos.
+ * Cada entrada puede traer varios pasajes separados por `;` y listas del
+ * mismo libro separadas por comas o «y» (formato del plan impreso).
+ */
 export function parsePassages(passages: string[]): ParsedPassage[] {
-  return passages.flatMap((p) => {
-    const parsed = parsePassage(p)
-    return parsed ? [parsed] : []
-  })
+  return passages.flatMap((p) =>
+    p.split(';').flatMap((segment) => {
+      const trimmed = segment.trim()
+      if (!trimmed) return []
+      const parsed = parsePassage(trimmed)
+      if (parsed) return [parsed]
+      return expandSameBookList(trimmed)
+    }),
+  )
 }

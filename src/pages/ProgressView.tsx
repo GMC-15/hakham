@@ -464,6 +464,13 @@ export function ProgressView() {
             Hakham v1.0
           </span>
         </p>
+        <button
+          type="button"
+          onClick={() => void updateSettings({ onboardingCompleted: false })}
+          className="mt-1.5 text-sm font-medium text-stone-500 underline underline-offset-4 active:text-stone-800"
+        >
+          Ver recorrido inicial
+        </button>
 
         {isAdmin && (
           <p className="mt-2 text-[11px] leading-relaxed text-stone-400">

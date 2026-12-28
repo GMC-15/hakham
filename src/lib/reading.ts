@@ -1,4 +1,5 @@
 import type { BiblePlanDay, BookChapter, BookRecord } from '../db/hakhamDB'
+import { daysBetweenLocalISO, todayLocalISO } from './dates.ts'
 
 /** Día del año (1-365/366) para la fecha dada. */
 export function dayOfYear(date: Date = new Date()): number {
@@ -8,14 +9,29 @@ export function dayOfYear(date: Date = new Date()): number {
 }
 
 /**
- * Entrada del plan que corresponde a "hoy":
- * 1) el día del año actual si está sembrado;
- * 2) si no, el primer día pendiente;
- * 3) si todo está completado, el último día.
+ * Entrada del plan que corresponde a "hoy".
+ * Con `planStartDate` (YYYY-MM-DD local): el día es la diferencia desde el
+ * inicio (antes del inicio → Día 1; sincronizado desde hoy → Día 1 hoy).
+ * Sin esa fecha: el día del año actual si está sembrado; si no, el primer
+ * pendiente; si todo está completado, el último día.
  */
-export function getTodayEntry(plan: BiblePlanDay[]): BiblePlanDay | undefined {
+export function getTodayEntry(
+  plan: BiblePlanDay[],
+  planStartDate?: string | null,
+): BiblePlanDay | undefined {
   if (plan.length === 0) return undefined
   const sorted = [...plan].sort((a, b) => a.id - b.id)
+  if (planStartDate) {
+    const diff = daysBetweenLocalISO(planStartDate, todayLocalISO())
+    if (diff !== null) {
+      if (diff < 0) return sorted[0]
+      return (
+        sorted.find((d) => d.id === diff + 1) ??
+        sorted.find((d) => !d.completed) ??
+        sorted[sorted.length - 1]
+      )
+    }
+  }
   const todayId = dayOfYear()
   return (
     sorted.find((d) => d.id === todayId) ??

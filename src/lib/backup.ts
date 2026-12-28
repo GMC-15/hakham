@@ -259,6 +259,12 @@ function normalizeSettings(raw: unknown): HakhamSettings {
       typeof raw.activePlanId === 'string' && raw.activePlanId.trim().length <= 60
         ? raw.activePlanId.trim()
         : null,
+    onboardingCompleted: raw.onboardingCompleted === true,
+    onboardingCompletedAt:
+      Number.isFinite(Number(raw.onboardingCompletedAt)) && Number(raw.onboardingCompletedAt) > 0
+        ? Number(raw.onboardingCompletedAt)
+        : undefined,
+    planStartDate: validDateOrNull(raw.planStartDate) ?? undefined,
     lastOpenedBookId:
       Number.isInteger(Number(raw.lastOpenedBookId)) && Number(raw.lastOpenedBookId) >= 1
         ? Number(raw.lastOpenedBookId)

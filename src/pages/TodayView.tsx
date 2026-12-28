@@ -39,7 +39,7 @@ export function TodayView({
   const settings = useLiveQuery(() => hakhamDB.settings.get(1), [])
   const [dismissedLocally, setDismissedLocally] = useState(false)
 
-  const today = plan ? getTodayEntry(plan) : undefined
+  const today = plan ? getTodayEntry(plan, settings?.planStartDate ?? null) : undefined
   const streak = plan ? computeStreak(plan) : 0
   const completedCount = plan?.filter((d) => d.completed).length ?? 0
   const totalDays = plan?.length ?? 0
