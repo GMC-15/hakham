@@ -32,7 +32,6 @@ import {
 } from '../utils/roleMode'
 import { FeedbackSection } from '../components/FeedbackSection'
 import { AdminFeedbackInbox } from '../components/AdminFeedbackInbox'
-import { PrayerSection } from '../components/PrayerSection'
 import { AdminMeetingEditor, AdminPrayerInbox } from '../components/AdminPrayerPanels'
 import { AboutSection } from '../components/AboutSection'
 
@@ -383,9 +382,6 @@ export function ProgressView() {
       {/* Comentarios de todos los usuarios (fuera de la vista de usuario no
           se muestra ningún correo ni referencia a la bandeja). */}
       <FeedbackSection />
-
-      {/* Pedidos de oración públicos (cola offline + reunión mensual). */}
-      <PrayerSection />
 
       {/* Bandeja de recomendaciones: solo en modo administrador (local).
           Si el servidor de comentarios no responde/sin sesión, la propia

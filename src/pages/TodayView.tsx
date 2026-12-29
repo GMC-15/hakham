@@ -18,6 +18,7 @@ import {
   type ActivitySnapshot,
 } from '../lib/notify'
 import type { TabId } from '../components/Layout/BottomNav'
+import { PrayerSection } from '../components/PrayerSection'
 
 interface TodayViewProps {
   onOpenBook: (bookId: number) => void
@@ -169,7 +170,7 @@ export function TodayView({
         <p className="text-xs font-semibold tracking-widest text-amber-700 uppercase capitalize">
           {formatDateEs()}
         </p>
-        <h1 className="mt-1 font-serif text-3xl font-semibold text-stone-900">Hoy</h1>
+        <h1 className="mt-1 font-serif text-3xl font-semibold text-stone-900">Home</h1>
       </div>
 
       {showInactivityAlert && (
@@ -382,6 +383,9 @@ export function TodayView({
           </>
         )}
       </section>
+
+      {/* Pedidos de oración + reunión mensual (debajo de la lectura del día). */}
+      <PrayerSection />
     </div>
   )
 }

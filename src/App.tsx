@@ -256,7 +256,16 @@ export default function App() {
       </Suspense>
     ) : (
     <div className="flex min-h-dvh flex-col bg-[#F9F6F0] text-stone-900">
-      <Header />
+      <Header
+        onGoHome={() => {
+          setTab('today')
+          window.setTimeout(() => {
+            document
+              .getElementById('reunion-mensual')
+              ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          }, 450)
+        }}
+      />
       <main className="mx-auto w-full max-w-md flex-1 px-4 py-5 pb-36">
         {!ready ? (
           <p className="py-16 text-center text-sm text-stone-500">Preparando Hakham…</p>
@@ -355,7 +364,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => {
-                  setTab('progress')
+                  setTab('today')
                   setMeetingBanner(null)
                   window.setTimeout(() => {
                     document

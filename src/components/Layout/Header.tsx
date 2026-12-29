@@ -14,8 +14,13 @@ import {
   type MeetingWindow,
 } from '../../services/prayerMeeting'
 
+interface HeaderProps {
+  /** Navega a Home y enfoca la tarjeta de la reunión mensual. */
+  onGoHome?: () => void
+}
+
 /** Cabecera superior fija con respeto al área segura (notch) de iOS. */
-export function Header() {
+export function Header({ onGoHome }: HeaderProps) {
   const { isAdmin } = useRoleMode()
   const settings = useLiveQuery(() => hakhamDB.settings.get(1), [])
   const [open, setOpen] = useState(false)
@@ -143,6 +148,18 @@ export function Header() {
                       <p className="text-sm leading-snug text-stone-800">
                         {MEETING_REMINDER_MESSAGE}
                       </p>
+                      {onGoHome && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpen(false)
+                            onGoHome()
+                          }}
+                          className="mt-2 flex min-h-11 w-full items-center justify-center rounded-xl border-2 border-[#1A1513] px-3 text-sm font-semibold text-stone-900 active:bg-white"
+                        >
+                          Ver reunión mensual
+                        </button>
+                      )}
                       {meeting.showMeetingCard && meeting.meetUrl && (
                         <a
                           href={meeting.meetUrl}

@@ -1,9 +1,9 @@
-import { BookOpen, CalendarDays, Library, TrendingUp } from 'lucide-react'
+import { BookOpen, Home, Library, TrendingUp } from 'lucide-react'
 
 export type TabId = 'today' | 'bible' | 'books' | 'progress'
 
 const TABS: Array<{ id: TabId; label: string; Icon: typeof BookOpen }> = [
-  { id: 'today', label: 'Hoy', Icon: CalendarDays },
+  { id: 'today', label: 'Home', Icon: Home },
   { id: 'bible', label: 'Biblia', Icon: BookOpen },
   { id: 'books', label: 'Libros', Icon: Library },
   { id: 'progress', label: 'Progreso', Icon: TrendingUp },

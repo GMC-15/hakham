@@ -185,7 +185,7 @@ export function OnboardingFlow({
   const tourAreas = [
     {
       Icon: Sun,
-      title: 'Hoy',
+      title: 'Home',
       text: 'Leer ahora y Continuar lectura, con auto-marcado inteligente y un recordatorio amable si llevas 2 días sin leer.',
     },
     {
