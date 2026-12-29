@@ -1,13 +1,13 @@
 import { useState } from 'react'
-import { Flame, HeartHandshake, Share2 } from 'lucide-react'
+import { BookOpen, Flame, HeartHandshake, Share2 } from 'lucide-react'
 import { hakhamDB } from '../db/hakhamDB'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import { levelForPoints } from '../data/levels'
 import { computeEffectiveStreak, yesterdayLocalISO } from '../lib/reading'
 import { daysBetweenLocalISO, todayLocalISO } from '../lib/dates'
 import { applyGraceDay } from '../services/rewards'
-import { shareLevelCard } from '../lib/levelCard'
 import { GemBadge } from './GemBadge'
+import { LevelShareModal } from './LevelShareModal'
 
 function parseMeta<T>(rows: Array<{ key: string; value: string }> | undefined, key: string, fallback: T): T {
   const row = rows?.find((r) => r.key === key)
@@ -19,13 +19,19 @@ function parseMeta<T>(rows: Array<{ key: string; value: string }> | undefined, k
   }
 }
 
+interface LevelStatusCardProps {
+  /** Abre la Guía rápida (Home). */
+  onGuide?: () => void
+}
+
 /** Nivel actual, puntos, racha y Día de gracia (reutilizable en Home, Fase 3). */
-export function LevelStatusCard() {
+export function LevelStatusCard({ onGuide }: LevelStatusCardProps) {
   const events = useLiveQuery(() => hakhamDB.rewardEvents.toArray(), [])
   const metaRows = useLiveQuery(() => hakhamDB.rewardsMeta.toArray(), [])
   const plan = useLiveQuery(() => hakhamDB.biblePlan.orderBy('id').toArray(), [])
   const settings = useLiveQuery(() => hakhamDB.settings.get(1), [])
   const [notice, setNotice] = useState<string | null>(null)
+  const [showShare, setShowShare] = useState(false)
 
   if (events === undefined || plan === undefined) {
     return (
@@ -74,12 +80,7 @@ export function LevelStatusCard() {
     setNotice(ok ? 'Día de gracia aplicado.' : 'No se pudo aplicar el día de gracia.')
   }
 
-  const handleShare = async () => {
-    const result = await shareLevelCard({ level, totalPoints, streak })
-    setNotice(
-      result === 'failed' ? 'No se pudo generar la tarjeta.' : 'Tarjeta de nivel lista.',
-    )
-  }
+  const handleShare = () => setShowShare(true)
 
   return (
     <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
@@ -95,15 +96,27 @@ export function LevelStatusCard() {
             {next ? ` · siguiente: ${next.name} (${next.minPoints.toLocaleString('es-ES')})` : ''}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void handleShare()}
-          aria-label="Compartir nivel"
-          className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-stone-200 px-3 text-sm font-semibold text-stone-700 active:bg-stone-100"
-        >
-          <Share2 className="h-4 w-4" />
-          Compartir
-        </button>
+        <div className="flex shrink-0 flex-col gap-1.5">
+          <button
+            type="button"
+            onClick={handleShare}
+            aria-label="Compartir nivel"
+            className="flex min-h-11 items-center gap-1.5 rounded-xl border border-stone-200 px-3 text-sm font-semibold text-stone-700 active:bg-stone-100"
+          >
+            <Share2 className="h-4 w-4" />
+            Compartir
+          </button>
+          {onGuide && (
+            <button
+              type="button"
+              onClick={onGuide}
+              className="flex min-h-9 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold text-[#C59827] active:bg-stone-100"
+            >
+              <BookOpen className="h-3.5 w-3.5" />
+              Guía rápida
+            </button>
+          )}
+        </div>
       </div>
 
       <div
@@ -151,6 +164,13 @@ export function LevelStatusCard() {
         <p role="status" className="mt-3 text-sm font-medium text-emerald-700">
           {notice}
         </p>
+      )}
+
+      {showShare && (
+        <LevelShareModal
+          data={{ level, totalPoints, streak }}
+          onClose={() => setShowShare(false)}
+        />
       )}
     </section>
   )

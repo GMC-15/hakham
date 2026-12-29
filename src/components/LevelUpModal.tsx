@@ -1,7 +1,13 @@
+import { useState } from 'react'
 import { Share2, X } from 'lucide-react'
 import type { LevelDef } from '../data/levels'
-import { shareLevelCard } from '../lib/levelCard'
+import {
+  shareLevelCard,
+  type LevelCardBgKey,
+  type LevelCardFormat,
+} from '../lib/levelCard'
 import { GemBadge } from './GemBadge'
+import { LevelCardOptionsPicker } from './LevelShareModal'
 
 interface LevelUpModalProps {
   level: LevelDef
@@ -12,8 +18,12 @@ interface LevelUpModalProps {
 
 /** Celebración breve al subir de nivel, con tarjeta PNG compartible. */
 export function LevelUpModal({ level, totalPoints, streak, onClose }: LevelUpModalProps) {
+  const [bg, setBg] = useState<LevelCardBgKey>('espresso')
+  const [format, setFormat] = useState<LevelCardFormat>('square')
   const handleShare = async () => {
-    await shareLevelCard({ level, totalPoints, streak }).catch(() => undefined)
+    await shareLevelCard({ level, totalPoints, streak }, { bg, format }).catch(
+      () => undefined,
+    )
   }
 
   return (
@@ -59,7 +69,17 @@ export function LevelUpModal({ level, totalPoints, streak, onClose }: LevelUpMod
           {streak === 1 ? 'día' : 'días'}
         </p>
 
-        <div className="mt-6 flex gap-2">
+        <div className="mt-5 text-left">
+          <LevelCardOptionsPicker
+            bg={bg}
+            onBg={setBg}
+            format={format}
+            onFormat={setFormat}
+            variant="dark"
+          />
+        </div>
+
+        <div className="mt-5 flex gap-2">
           <button
             type="button"
             onClick={() => void handleShare()}

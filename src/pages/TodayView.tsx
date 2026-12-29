@@ -19,6 +19,9 @@ import {
 } from '../lib/notify'
 import type { TabId } from '../components/Layout/BottomNav'
 import { PrayerSection } from '../components/PrayerSection'
+import { LevelStatusCard } from '../components/LevelStatusCard'
+import { ActiveChallengeCard } from '../components/ActiveChallengeCard'
+import { QuickGuideModal } from '../components/QuickGuideModal'
 
 interface TodayViewProps {
   onOpenBook: (bookId: number) => void
@@ -39,6 +42,7 @@ export function TodayView({
   const books = useLiveQuery(() => hakhamDB.books.orderBy('createdAt').toArray(), [])
   const settings = useLiveQuery(() => hakhamDB.settings.get(1), [])
   const [dismissedLocally, setDismissedLocally] = useState(false)
+  const [showGuide, setShowGuide] = useState(false)
   const rewardsMeta = useLiveQuery(() => hakhamDB.rewardsMeta.toArray(), [])
 
   const today = plan ? getTodayEntry(plan, settings?.planStartDate ?? null) : undefined
@@ -188,6 +192,10 @@ export function TodayView({
         </p>
         <h1 className="mt-1 font-serif text-3xl font-semibold text-stone-900">Home</h1>
       </div>
+
+      <LevelStatusCard onGuide={() => setShowGuide(true)} />
+
+      <ActiveChallengeCard />
 
       {showInactivityAlert && (
         <section className="rounded-3xl border border-amber-200 bg-amber-50 p-5 shadow-sm">
@@ -402,6 +410,8 @@ export function TodayView({
 
       {/* Pedidos de oración + reunión mensual (debajo de la lectura del día). */}
       <PrayerSection />
+
+      <QuickGuideModal open={showGuide} onClose={() => setShowGuide(false)} />
     </div>
   )
 }
