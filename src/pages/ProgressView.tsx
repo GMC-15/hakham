@@ -32,6 +32,9 @@ import {
 } from '../utils/roleMode'
 import { FeedbackSection } from '../components/FeedbackSection'
 import { AdminFeedbackInbox } from '../components/AdminFeedbackInbox'
+import { PrayerSection } from '../components/PrayerSection'
+import { AdminMeetingEditor, AdminPrayerInbox } from '../components/AdminPrayerPanels'
+import { AboutSection } from '../components/AboutSection'
 
 function formatPercent(value: number): string {
   return `${value.toFixed(1).replace('.', ',')} %`
@@ -381,10 +384,21 @@ export function ProgressView() {
           se muestra ningún correo ni referencia a la bandeja). */}
       <FeedbackSection />
 
+      {/* Pedidos de oración públicos (cola offline + reunión mensual). */}
+      <PrayerSection />
+
       {/* Bandeja de recomendaciones: solo en modo administrador (local).
           Si el servidor de comentarios no responde/sin sesión, la propia
           bandeja muestra el error sin salir del modo administrador. */}
       {isAdmin && <AdminFeedbackInbox />}
+
+      {/* Paneles de oración: solo administrador. */}
+      {isAdmin && (
+        <>
+          <AdminPrayerInbox />
+          <AdminMeetingEditor />
+        </>
+      )}
 
       {/* Respaldo local: SOLO administrador (en modo usuario no se renderiza). */}
       {isAdmin && (
@@ -472,6 +486,8 @@ export function ProgressView() {
         )}
       </section>
       )}
+
+      <AboutSection />
 
       {/* Acerca de / Ajustes (el disparador de administrador es silencioso: sin pistas en la UI) */}
       <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">

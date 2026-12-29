@@ -151,6 +151,22 @@ export interface FeedbackOutboxRecord {
   lastAttemptAt?: number | null
 }
 
+/**
+ * Pedido de oración guardado en el dispositivo esperando envío.
+ * `clientRequestId` es la clave de idempotencia en el servidor (UUID).
+ * Nunca viaja en el respaldo JSON.
+ */
+export interface PrayerOutboxRecord {
+  id?: number
+  clientRequestId: string
+  name: string | null
+  requestText: string
+  status: 'pending'
+  attempts: number
+  createdAt: number
+  lastAttemptAt?: number | null
+}
+
 /** Ajustes de lectura (fila única, id = 1). */
 export interface HakhamSettings {
   id: number
@@ -220,6 +236,7 @@ export class HakhamDB extends Dexie {
   bibleReadProgress!: Table<BibleReadProgressRecord, string>
   bookDailyLogs!: Table<BookDailyLogRecord, string>
   feedbackOutbox!: Table<FeedbackOutboxRecord, number>
+  prayerOutbox!: Table<PrayerOutboxRecord, number>
 
   constructor() {
     super('hakham-db')
@@ -294,6 +311,20 @@ export class HakhamDB extends Dexie {
       bibleReadProgress: 'id, textId, [textId+bookId+chapter], bookId, updatedAt',
       bookDailyLogs: 'id, bookId, date, [bookId+date]',
       feedbackOutbox: '++id, &clientRequestId, status, createdAt',
+    })
+    // v8: cola offline de pedidos de oración (prayerOutbox). Solo añade la
+    // tabla; todos los datos de v7 quedan intactos.
+    this.version(8).stores({
+      biblePlan: 'id, completed',
+      books: '++id, category, createdAt',
+      settings: 'id',
+      bibleHighlights: '++id, [bookId+chapter], color, createdAt, versionId',
+      bibleTexts: '++id, &versionId',
+      bibleChapters: 'id, textId, [textId+bookId+chapter], bookId',
+      bibleReadProgress: 'id, textId, [textId+bookId+chapter], bookId, updatedAt',
+      bookDailyLogs: 'id, bookId, date, [bookId+date]',
+      feedbackOutbox: '++id, &clientRequestId, status, createdAt',
+      prayerOutbox: '++id, &clientRequestId, status, createdAt',
     })
   }
 }

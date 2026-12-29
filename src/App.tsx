@@ -24,9 +24,19 @@ import {
 } from './utils/roleMode'
 import {
   FEEDBACK_SENT_MESSAGE,
+  PRAYER_SENT_MESSAGE,
   initFeedbackSync,
   onFeedbackSent,
+  onPrayerSent,
 } from './services/feedbackSync'
+import {
+  MEETING_REMINDER_MESSAGE,
+  computeMeetingWindow,
+  fetchMeeting,
+  getCachedMeeting,
+  maybeNotifyMeeting,
+  type MeetingWindow,
+} from './services/prayerMeeting'
 
 // El lector (marked + pdf.js) se carga solo al abrir un libro: arranque móvil más ligero.
 const ReaderView = lazy(() =>
@@ -72,8 +82,8 @@ export default function App() {
   const feedbackToastTimer = useRef<number | null>(null)
   useEffect(() => {
     if (!ready) return
-    const unsubscribe = onFeedbackSent(() => {
-      setFeedbackToast(FEEDBACK_SENT_MESSAGE)
+    const showToast = (message: string) => {
+      setFeedbackToast(message)
       if (feedbackToastTimer.current !== null) {
         window.clearTimeout(feedbackToastTimer.current)
       }
@@ -81,11 +91,45 @@ export default function App() {
         setFeedbackToast(null)
         feedbackToastTimer.current = null
       }, 6000)
-    })
+    }
+    const unsubscribeFeedback = onFeedbackSent(() => showToast(FEEDBACK_SENT_MESSAGE))
+    const unsubscribePrayer = onPrayerSent(() => showToast(PRAYER_SENT_MESSAGE))
     const cleanupSync = initFeedbackSync()
     return () => {
-      unsubscribe()
+      unsubscribeFeedback()
+      unsubscribePrayer()
       cleanupSync()
+    }
+  }, [ready])
+
+  // Reunión mensual: banner descartable por sesión/reunión + notificación
+  // local (solo si el permiso ya estaba concedido).
+  const [meetingBanner, setMeetingBanner] = useState<MeetingWindow | null>(null)
+  useEffect(() => {
+    if (!ready) return
+    let cancelled = false
+    const evaluate = (meeting: MeetingWindow) => {
+      if (cancelled || !meeting.reminderActive || !meeting.startsAt) return
+      let dismissed: string | null = null
+      try {
+        dismissed = sessionStorage.getItem('hakham-meeting-banner-dismissed')
+      } catch {
+        dismissed = null
+      }
+      if (dismissed !== meeting.startsAt) setMeetingBanner(meeting)
+      void maybeNotifyMeeting()
+    }
+    evaluate(computeMeetingWindow(getCachedMeeting()))
+    void fetchMeeting().then(evaluate)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        evaluate(computeMeetingWindow(getCachedMeeting()))
+      }
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      cancelled = true
+      document.removeEventListener('visibilitychange', onVisible)
     }
   }, [ready])
 
@@ -299,6 +343,53 @@ export default function App() {
         </div>
       ) : (
         content
+      )}
+      {meetingBanner && (
+        <div className="fixed inset-x-0 top-16 z-[60] flex justify-center px-4">
+          <div
+            role="status"
+            className="flex w-full max-w-md items-start gap-2 rounded-2xl bg-[#1A1513] px-4 py-3 text-sm text-white shadow-2xl"
+          >
+            <div className="flex-1">
+              <p className="leading-snug font-medium">{MEETING_REMINDER_MESSAGE}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setTab('progress')
+                  setMeetingBanner(null)
+                  window.setTimeout(() => {
+                    document
+                      .getElementById('reunion-mensual')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                  }, 450)
+                }}
+                className="mt-2 rounded-lg bg-[#E99313] px-3 py-1.5 text-xs font-bold text-[#1A1513] active:opacity-80"
+              >
+                Ver reunión mensual
+              </button>
+            </div>
+            <button
+              type="button"
+              aria-label="Cerrar aviso de reunión"
+              onClick={() => {
+                try {
+                  if (meetingBanner.startsAt) {
+                    sessionStorage.setItem(
+                      'hakham-meeting-banner-dismissed',
+                      meetingBanner.startsAt,
+                    )
+                  }
+                } catch {
+                  // Sin sessionStorage: el estado en memoria ya lo oculta.
+                }
+                setMeetingBanner(null)
+              }}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full active:bg-stone-800"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
       )}
       {feedbackToast && (
         <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[90] flex justify-center px-4">

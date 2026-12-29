@@ -1,6 +1,13 @@
-import { hakhamDB, type FeedbackOutboxRecord } from '../db/hakhamDB'
+import {
+  hakhamDB,
+  type FeedbackOutboxRecord,
+  type PrayerOutboxRecord,
+} from '../db/hakhamDB'
 
 export const FEEDBACK_SENT_MESSAGE = 'Su comentario ha sido enviado correctamente.'
+export const PRAYER_SENT_MESSAGE = 'Gracias por permitirnos orar por ti.'
+export const PRAYER_OFFLINE_MESSAGE =
+  'Sin conexión. Tu pedido se enviará automáticamente cuando recuperes internet.'
 export const FEEDBACK_OFFLINE_MESSAGE =
   'Sin conexión en este momento. Guardamos tu comentario y se enviará automáticamente cuando recuperes internet.'
 
@@ -206,6 +213,123 @@ export async function syncFeedbackOutbox(options: SyncOptions = {}): Promise<Syn
   return { sent, remaining, failed }
 }
 
+export interface PrayerDraft {
+  name: string | null
+  requestText: string
+}
+
+/** Guarda PRIMERO el pedido de oración en la cola offline. */
+export async function queuePrayer(draft: PrayerDraft): Promise<PrayerOutboxRecord> {
+  const record: PrayerOutboxRecord = {
+    clientRequestId: createClientRequestId(),
+    name: draft.name,
+    requestText: draft.requestText,
+    status: 'pending',
+    attempts: 0,
+    createdAt: Date.now(),
+    lastAttemptAt: null,
+  }
+  const id = await hakhamDB.prayerOutbox.add(record)
+  return { ...record, id }
+}
+
+export async function getPendingPrayerCount(): Promise<number> {
+  try {
+    return await hakhamDB.prayerOutbox.where('status').equals('pending').count()
+  } catch {
+    return 0
+  }
+}
+
+async function postPrayer(record: PrayerOutboxRecord): Promise<boolean> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 15000)
+  try {
+    const res = await fetch('/api/prayer-requests', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        clientRequestId: record.clientRequestId,
+        name: record.name,
+        requestText: record.requestText,
+        hp: '',
+      }),
+    })
+    return res.ok
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+let prayerSyncRunning = false
+let prayerNextAllowedAt = 0
+const prayerSentListeners = new Set<() => void>()
+
+export function onPrayerSent(listener: () => void): () => void {
+  prayerSentListeners.add(listener)
+  return () => {
+    prayerSentListeners.delete(listener)
+  }
+}
+
+/** Misma política que la cola de comentarios: 1 en 1, máx. 5/ciclo, backoff. */
+export async function syncPrayerOutbox(options: SyncOptions = {}): Promise<SyncResult> {
+  const remaining0 = await getPendingPrayerCount().catch(() => 0)
+  if (prayerSyncRunning) return { sent: 0, remaining: remaining0, failed: false }
+  if (!navigator.onLine) return { sent: 0, remaining: remaining0, failed: false }
+  if (!options.force && Date.now() < prayerNextAllowedAt) {
+    return { sent: 0, remaining: remaining0, failed: false }
+  }
+  prayerSyncRunning = true
+  let sent = 0
+  let failed = false
+  try {
+    const pending = await hakhamDB.prayerOutbox
+      .where('status')
+      .equals('pending')
+      .sortBy('createdAt')
+    for (const record of pending.slice(0, 5)) {
+      if (!navigator.onLine) break
+      if (record.id === undefined) continue
+      await hakhamDB.prayerOutbox.update(record.id, {
+        attempts: record.attempts + 1,
+        lastAttemptAt: Date.now(),
+      })
+      let ok = false
+      try {
+        ok = await postPrayer(record)
+      } catch {
+        ok = false
+      }
+      if (ok) {
+        await hakhamDB.prayerOutbox.delete(record.id)
+        sent += 1
+      } else {
+        failed = true
+        break
+      }
+    }
+  } finally {
+    prayerSyncRunning = false
+  }
+  if (failed) prayerNextAllowedAt = Date.now() + 30000
+  else prayerNextAllowedAt = 0
+  if (sent > 0 && options.notify !== false) {
+    for (const listener of prayerSentListeners) {
+      try {
+        listener()
+      } catch {
+        // Un listener roto no debe tumbar la sincronización.
+      }
+    }
+  }
+  const remaining = await getPendingPrayerCount().catch(() => remaining0)
+  return { sent, remaining, failed }
+}
+
 /**
  * Arranque de la sincronización automática: al iniciar, al recuperar
  * conexión ('online') y al volver a primer plano ('visible').
@@ -217,6 +341,7 @@ export function initFeedbackSync(): () => void {
   initialized = true
   const trigger = () => {
     void syncFeedbackOutbox()
+    void syncPrayerOutbox()
   }
   const onVisibility = () => {
     if (document.visibilityState === 'visible' && navigator.onLine) trigger()

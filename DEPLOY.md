@@ -66,6 +66,11 @@ offline del dispositivo hasta que el servidor esté configurado.
    `api/schema.sql` (idempotente, no borra datos). Crea la tabla
    `feedback_messages` con sus índices de paginación por cursor.
 
+> **Fase 1 (pedidos de oración):** vuelve a ejecutar el `api/schema.sql`
+> actualizado en Neon/Supabase una sola vez para crear también
+> `prayer_requests` y `monthly_meeting`. No se requieren nuevas variables de
+> entorno en Vercel.
+
 ### 2. Generar el hash del PIN y el secreto de sesión (en local)
 
 No escribas el PIN en ningún archivo del repo: ejecútalo solo en tu terminal

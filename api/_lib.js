@@ -15,6 +15,54 @@ export const FEEDBACK_CATEGORIES = [
 
 export const FEEDBACK_STATUSES = ['unread', 'read', 'archived']
 
+export const PRAYER_STATUSES = ['pending', 'prayed', 'answered', 'archived']
+
+const MEETING_REMINDER_WINDOW_MS = 48 * 60 * 60 * 1000
+const MEETING_AFTER_WINDOW_MS = 3 * 60 * 60 * 1000
+
+/**
+ * Ventana pública de la reunión mensual:
+ * - reminderActive: habilitada y faltan ≤48 h (antes del inicio).
+ * - showMeetingCard: desde 48 h antes hasta 3 h después del inicio.
+ */
+export function computeMeetingWindow(row, nowMs = Date.now()) {
+  const enabled = row?.enabled === true
+  const startsAtRaw = row?.startsAt ?? row?.starts_at ?? null
+  const startsMs = startsAtRaw ? Date.parse(startsAtRaw) : NaN
+  if (!enabled || !Number.isFinite(startsMs)) {
+    return {
+      enabled,
+      startsAt: Number.isFinite(startsMs) ? new Date(startsMs).toISOString() : null,
+      showMeetingCard: false,
+      reminderActive: false,
+    }
+  }
+  const reminderActive =
+    nowMs <= startsMs && startsMs - nowMs <= MEETING_REMINDER_WINDOW_MS
+  const showMeetingCard =
+    nowMs >= startsMs - MEETING_REMINDER_WINDOW_MS &&
+    nowMs <= startsMs + MEETING_AFTER_WINDOW_MS
+  return {
+    enabled,
+    startsAt: new Date(startsMs).toISOString(),
+    showMeetingCard,
+    reminderActive,
+  }
+}
+
+/** URL HTTPS válida y razonable (Meet esperado, cualquier HTTPS aceptable). */
+export function isValidMeetUrl(value) {
+  if (typeof value !== 'string') return false
+  const url = value.trim()
+  if (!url || url.length > 500) return false
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'https:' && parsed.hostname.length > 3
+  } catch {
+    return false
+  }
+}
+
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 

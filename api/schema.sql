@@ -25,3 +25,29 @@ CREATE INDEX IF NOT EXISTS idx_feedback_created_id
 -- Filtros por estado sin recorrer toda la tabla.
 CREATE INDEX IF NOT EXISTS idx_feedback_status_created_id
   ON feedback_messages (status, created_at DESC, id DESC);
+
+-- Fase 1 · Pedidos de oración (mismo patrón de idempotencia que feedback).
+CREATE TABLE IF NOT EXISTS prayer_requests (
+  id BIGSERIAL PRIMARY KEY,
+  client_request_id UUID NOT NULL UNIQUE,
+  name TEXT CHECK (name IS NULL OR char_length(name) <= 80),
+  request_text TEXT NOT NULL CHECK (char_length(request_text) BETWEEN 5 AND 1500),
+  status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending', 'prayed', 'answered', 'archived')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_prayer_created_id
+  ON prayer_requests (created_at DESC, id DESC);
+
+CREATE INDEX IF NOT EXISTS idx_prayer_status_created_id
+  ON prayer_requests (status, created_at DESC, id DESC);
+
+-- Fase 1 · Reunión mensual por Google Meet (una sola fila activa, id = 1).
+CREATE TABLE IF NOT EXISTS monthly_meeting (
+  id SMALLINT PRIMARY KEY CHECK (id = 1),
+  enabled BOOLEAN NOT NULL DEFAULT false,
+  meet_url TEXT,
+  starts_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

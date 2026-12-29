@@ -1,9 +1,18 @@
-import { useState } from 'react'
-import { Bell, BellOff, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Bell, BellOff, Video, X } from 'lucide-react'
 import { hakhamDB, updateSettings } from '../../db/hakhamDB'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
 import { useRoleMode } from '../../utils/roleMode'
 import { enableReminders } from '../../lib/notify'
+import {
+  MEETING_REMINDER_MESSAGE,
+  MEETING_UPDATED_EVENT,
+  computeMeetingWindow,
+  fetchMeeting,
+  getCachedMeeting,
+  maybeNotifyMeeting,
+  type MeetingWindow,
+} from '../../services/prayerMeeting'
 
 /** Cabecera superior fija con respeto al área segura (notch) de iOS. */
 export function Header() {
@@ -12,6 +21,25 @@ export function Header() {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [statusMsg, setStatusMsg] = useState<string | null>(null)
+  const [meeting, setMeeting] = useState<MeetingWindow>(() =>
+    computeMeetingWindow(getCachedMeeting()),
+  )
+
+  useEffect(() => {
+    let cancelled = false
+    const refresh = () => {
+      if (!cancelled) setMeeting(computeMeetingWindow(getCachedMeeting()))
+    }
+    window.addEventListener(MEETING_UPDATED_EVENT, refresh)
+    void fetchMeeting().then((m) => {
+      if (!cancelled) setMeeting(m)
+      void maybeNotifyMeeting()
+    })
+    return () => {
+      cancelled = true
+      window.removeEventListener(MEETING_UPDATED_EVENT, refresh)
+    }
+  }, [])
   const enabled = settings?.remindersEnabled === true
 
   const toggleReminders = async () => {
@@ -72,10 +100,14 @@ export function Header() {
               ) : (
                 <BellOff className="h-5 w-5 text-stone-400" />
               )}
-              {enabled && (
+              {(enabled || meeting.reminderActive) && (
                 <span
                   aria-hidden
-                  className="absolute top-2 right-2.5 h-2 w-2 rounded-full bg-amber-400"
+                  className={`absolute top-2 right-2.5 rounded-full ${
+                    meeting.reminderActive
+                      ? 'h-2.5 w-2.5 bg-[#E99313] ring-2 ring-[#1A1513]'
+                      : 'h-2 w-2 bg-amber-400'
+                  }`}
                 />
               )}
             </button>
@@ -105,6 +137,25 @@ export function Header() {
                       <X className="h-5 w-5" />
                     </button>
                   </div>
+
+                  {meeting.reminderActive && (
+                    <div className="mt-2 rounded-2xl border border-[#E99313]/40 bg-[#F9F6F0] p-3">
+                      <p className="text-sm leading-snug text-stone-800">
+                        {MEETING_REMINDER_MESSAGE}
+                      </p>
+                      {meeting.showMeetingCard && meeting.meetUrl && (
+                        <a
+                          href={meeting.meetUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-2 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1A1513] px-3 text-sm font-semibold text-white active:bg-stone-800"
+                        >
+                          <Video className="h-4 w-4 text-[#E99313]" />
+                          Unirse por Google Meet
+                        </a>
+                      )}
+                    </div>
+                  )}
 
                   <button
                     type="button"
