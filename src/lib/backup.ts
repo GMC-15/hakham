@@ -8,6 +8,9 @@ import {
   type BookFormat,
   type BookRecord,
   type HakhamSettings,
+  type RewardEventRecord,
+  type ChallengeProgressRecord,
+  type RewardsMetaRecord,
   type HighlightColor,
   type ReaderFontFamily,
   type ReaderTheme,
@@ -49,6 +52,10 @@ export interface HakhamBackup {
   settings: HakhamSettings
   /** Resaltados de versículos. Opcional al importar (compatibilidad con respaldos antiguos). */
   bibleHighlights: BibleHighlight[]
+  /** Recompensas XP. Opcionales (respaldos antiguos no las traen). Nunca viajan colas offline. */
+  rewardEvents?: RewardEventRecord[]
+  challengeProgress?: ChallengeProgressRecord[]
+  rewardsMeta?: RewardsMetaRecord[]
 }
 
 export interface RestoreSummary {
@@ -78,12 +85,16 @@ function toBookBackup(book: BookRecord): BookBackup {
 
 /** Construye el respaldo completo desde IndexedDB (sin blobs de PDF). */
 export async function buildBackup(): Promise<HakhamBackup> {
-  const [biblePlan, books, settings, bibleHighlights] = await Promise.all([
-    hakhamDB.biblePlan.orderBy('id').toArray(),
-    hakhamDB.books.orderBy('createdAt').toArray(),
-    hakhamDB.settings.get(1),
-    hakhamDB.bibleHighlights.toArray(),
-  ])
+  const [biblePlan, books, settings, bibleHighlights, rewardEvents, challengeProgress, rewardsMeta] =
+    await Promise.all([
+      hakhamDB.biblePlan.orderBy('id').toArray(),
+      hakhamDB.books.orderBy('createdAt').toArray(),
+      hakhamDB.settings.get(1),
+      hakhamDB.bibleHighlights.toArray(),
+      hakhamDB.rewardEvents.toArray(),
+      hakhamDB.challengeProgress.toArray(),
+      hakhamDB.rewardsMeta.toArray(),
+    ])
   return {
     app: BACKUP_APP,
     version: BACKUP_VERSION,
@@ -92,6 +103,9 @@ export async function buildBackup(): Promise<HakhamBackup> {
     books: books.map(toBookBackup),
     settings: settings ?? { ...DEFAULT_SETTINGS },
     bibleHighlights,
+    rewardEvents,
+    challengeProgress,
+    rewardsMeta,
   }
 }
 
@@ -289,6 +303,45 @@ function normalizeSettings(raw: unknown): HakhamSettings {
   }
 }
 
+function normalizeRewardEvent(raw: unknown): RewardEventRecord | null {
+  if (!isRecord(raw)) return null
+  const types = ['bible_day', 'streak_bonus', 'note', 'book_goal', 'challenge']
+  if (typeof raw.eventKey !== 'string' || !raw.eventKey.trim() || raw.eventKey.length > 120) return null
+  if (!types.includes(String(raw.type))) return null
+  const points = Number(raw.points)
+  if (!Number.isFinite(points) || points < 0) return null
+  return {
+    eventKey: raw.eventKey,
+    type: raw.type as RewardEventRecord['type'],
+    points,
+    dateKey: typeof raw.dateKey === 'string' && parseLocalISO(raw.dateKey) ? raw.dateKey : '',
+    createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
+  }
+}
+
+function normalizeChallengeProgress(raw: unknown): ChallengeProgressRecord | null {
+  if (!isRecord(raw)) return null
+  const challengeId = Number(raw.challengeId)
+  if (!Number.isInteger(challengeId) || challengeId < 1 || challengeId > 26) return null
+  const completedSteps = Math.max(0, Math.min(15, Math.round(Number(raw.completedSteps) || 0)))
+  const stepDates = Array.isArray(raw.stepDates)
+    ? raw.stepDates.filter((d): d is string => typeof d === 'string' && parseLocalISO(d) !== null)
+    : []
+  return {
+    challengeId,
+    completedSteps,
+    stepDates,
+    completedAt: typeof raw.completedAt === 'string' ? raw.completedAt : null,
+  }
+}
+
+function normalizeRewardsMeta(raw: unknown): RewardsMetaRecord | null {
+  if (!isRecord(raw)) return null
+  if (typeof raw.key !== 'string' || !raw.key.trim() || raw.key.length > 80) return null
+  if (typeof raw.value !== 'string' || raw.value.length > 20000) return null
+  return { key: raw.key, value: raw.value }
+}
+
 /** Parsea y valida un archivo de respaldo .json. Lanza Error con mensaje claro si no vale. */
 export function parseBackupJson(text: string): HakhamBackup {
   let raw: unknown
@@ -333,6 +386,25 @@ export function parseBackupJson(text: string): HakhamBackup {
       })
     : []
 
+  const rewardEvents: RewardEventRecord[] = Array.isArray(raw.rewardEvents)
+    ? raw.rewardEvents.flatMap((e) => {
+        const event = normalizeRewardEvent(e)
+        return event ? [event] : []
+      })
+    : []
+  const challengeProgress: ChallengeProgressRecord[] = Array.isArray(raw.challengeProgress)
+    ? raw.challengeProgress.flatMap((c) => {
+        const progress = normalizeChallengeProgress(c)
+        return progress ? [progress] : []
+      })
+    : []
+  const rewardsMeta: RewardsMetaRecord[] = Array.isArray(raw.rewardsMeta)
+    ? raw.rewardsMeta.flatMap((m) => {
+        const meta = normalizeRewardsMeta(m)
+        return meta ? [meta] : []
+      })
+    : []
+
   return {
     app: BACKUP_APP,
     version: BACKUP_VERSION,
@@ -341,6 +413,9 @@ export function parseBackupJson(text: string): HakhamBackup {
     books,
     settings: normalizeSettings(raw.settings),
     bibleHighlights,
+    rewardEvents,
+    challengeProgress,
+    rewardsMeta,
   }
 }
 
@@ -381,9 +456,13 @@ export async function restoreBackup(backup: HakhamBackup): Promise<RestoreSummar
       hakhamDB.books,
       hakhamDB.settings,
       hakhamDB.bibleHighlights,
+      hakhamDB.rewardEvents,
+      hakhamDB.challengeProgress,
+      hakhamDB.rewardsMeta,
     ],
     async () => {
       // Reemplazo completo (no fusión): la BD debe quedar como el respaldo.
+      // Las colas offline (feedback/prayer) nunca se tocan en el respaldo.
       await hakhamDB.biblePlan.clear()
       await hakhamDB.biblePlan.bulkPut(backup.biblePlan)
       await hakhamDB.books.clear()
@@ -392,6 +471,18 @@ export async function restoreBackup(backup: HakhamBackup): Promise<RestoreSummar
       await hakhamDB.bibleHighlights.clear()
       if (highlightRecords.length > 0) {
         await hakhamDB.bibleHighlights.bulkAdd(highlightRecords)
+      }
+      await hakhamDB.rewardEvents.clear()
+      if ((backup.rewardEvents?.length ?? 0) > 0) {
+        await hakhamDB.rewardEvents.bulkAdd(backup.rewardEvents ?? [])
+      }
+      await hakhamDB.challengeProgress.clear()
+      if ((backup.challengeProgress?.length ?? 0) > 0) {
+        await hakhamDB.challengeProgress.bulkAdd(backup.challengeProgress ?? [])
+      }
+      await hakhamDB.rewardsMeta.clear()
+      if ((backup.rewardsMeta?.length ?? 0) > 0) {
+        await hakhamDB.rewardsMeta.bulkAdd(backup.rewardsMeta ?? [])
       }
     },
   )

@@ -3,7 +3,7 @@ import { ArrowRight, BookOpen, Check, Flame, Heart, Target } from 'lucide-react'
 import { hakhamDB, updateSettings, type BookRecord } from '../db/hakhamDB'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import {
-  computeStreak,
+  computeEffectiveStreak,
   dailyGoal,
   formatDateEs,
   formatTargetDate,
@@ -39,9 +39,25 @@ export function TodayView({
   const books = useLiveQuery(() => hakhamDB.books.orderBy('createdAt').toArray(), [])
   const settings = useLiveQuery(() => hakhamDB.settings.get(1), [])
   const [dismissedLocally, setDismissedLocally] = useState(false)
+  const rewardsMeta = useLiveQuery(() => hakhamDB.rewardsMeta.toArray(), [])
 
   const today = plan ? getTodayEntry(plan, settings?.planStartDate ?? null) : undefined
-  const streak = plan ? computeStreak(plan) : 0
+  const graceDates = (() => {
+    const row = rewardsMeta?.find((r) => r.key === 'graceDates')
+    if (!row) return [] as string[]
+    try {
+      const parsed = JSON.parse(row.value) as unknown
+      return Array.isArray(parsed) ? parsed.filter((d): d is string => typeof d === 'string') : []
+    } catch {
+      return [] as string[]
+    }
+  })()
+  const streak = plan
+    ? computeEffectiveStreak(plan, {
+        graceDates,
+        lastBibleReadDate: settings?.lastBibleReadDate ?? null,
+      })
+    : 0
   const completedCount = plan?.filter((d) => d.completed).length ?? 0
   const totalDays = plan?.length ?? 0
 

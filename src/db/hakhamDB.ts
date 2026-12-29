@@ -167,6 +167,31 @@ export interface PrayerOutboxRecord {
   lastAttemptAt?: number | null
 }
 
+export type RewardEventType = 'bible_day' | 'streak_bonus' | 'note' | 'book_goal' | 'challenge'
+
+/** Evento de puntos idempotente: `eventKey` único evita sumar dos veces. */
+export interface RewardEventRecord {
+  eventKey: string
+  type: RewardEventType
+  points: number
+  dateKey: string
+  createdAt: string
+}
+
+/** Avance en un reto quincenal (challengeId 1..26). */
+export interface ChallengeProgressRecord {
+  challengeId: number
+  completedSteps: number
+  stepDates: string[]
+  completedAt: string | null
+}
+
+/** Metadatos del sistema de recompensas (`value` = JSON serializado). */
+export interface RewardsMetaRecord {
+  key: string
+  value: string
+}
+
 /** Ajustes de lectura (fila única, id = 1). */
 export interface HakhamSettings {
   id: number
@@ -237,6 +262,9 @@ export class HakhamDB extends Dexie {
   bookDailyLogs!: Table<BookDailyLogRecord, string>
   feedbackOutbox!: Table<FeedbackOutboxRecord, number>
   prayerOutbox!: Table<PrayerOutboxRecord, number>
+  rewardEvents!: Table<RewardEventRecord, string>
+  challengeProgress!: Table<ChallengeProgressRecord, number>
+  rewardsMeta!: Table<RewardsMetaRecord, string>
 
   constructor() {
     super('hakham-db')
@@ -325,6 +353,23 @@ export class HakhamDB extends Dexie {
       bookDailyLogs: 'id, bookId, date, [bookId+date]',
       feedbackOutbox: '++id, &clientRequestId, status, createdAt',
       prayerOutbox: '++id, &clientRequestId, status, createdAt',
+    })
+    // v9: recompensas (puntos idempotentes, retos y metadatos). Solo añade
+    // tablas; todos los datos de v8 quedan intactos.
+    this.version(9).stores({
+      biblePlan: 'id, completed',
+      books: '++id, category, createdAt',
+      settings: 'id',
+      bibleHighlights: '++id, [bookId+chapter], color, createdAt, versionId',
+      bibleTexts: '++id, &versionId',
+      bibleChapters: 'id, textId, [textId+bookId+chapter], bookId',
+      bibleReadProgress: 'id, textId, [textId+bookId+chapter], bookId, updatedAt',
+      bookDailyLogs: 'id, bookId, date, [bookId+date]',
+      feedbackOutbox: '++id, &clientRequestId, status, createdAt',
+      prayerOutbox: '++id, &clientRequestId, status, createdAt',
+      rewardEvents: 'eventKey, type, dateKey, createdAt',
+      challengeProgress: 'challengeId',
+      rewardsMeta: 'key',
     })
   }
 }

@@ -5,6 +5,7 @@ import {
 } from '../db/hakhamDB'
 import { parsePassages } from './passageParser'
 import { todayLocalISO } from './dates'
+import { awardBibleDay, awardStreakBonus } from '../services/rewards'
 
 /** Ventana tras un desmarcado manual durante la cual no se re-auto-marca ese día. */
 export const MANUAL_HOLD_MS = 120_000
@@ -109,6 +110,10 @@ export async function evaluateBibleAutoComplete(
 
   if (marked.length > 0) {
     await updateSettings({ lastBibleReadDate: todayLocalISO() })
+    for (const day of marked) {
+      await awardBibleDay(day.id).catch(() => undefined)
+    }
+    await awardStreakBonus().catch(() => undefined)
   }
   return marked
 }
@@ -122,6 +127,8 @@ export async function markDayManual(dayId: number, completed: boolean): Promise<
       manualHoldDayId: null,
       manualHoldAt: null,
     })
+    await awardBibleDay(dayId).catch(() => undefined)
+    await awardStreakBonus().catch(() => undefined)
   } else {
     await updateSettings({ manualHoldDayId: dayId, manualHoldAt: Date.now() })
   }

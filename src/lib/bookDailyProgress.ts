@@ -1,6 +1,7 @@
 import { hakhamDB, type BookRecord } from '../db/hakhamDB'
 import { dailyGoal } from './reading'
 import { todayLocalISO } from './dates'
+import { awardBookGoal } from '../services/rewards'
 
 export interface BookAdvanceResult {
   /** Unidades avanzadas hoy (máx. alcanzado hoy − posición al empezar hoy). */
@@ -82,6 +83,10 @@ export async function recordBookAdvance(input: {
     creditedDays,
     updatedAt: Date.now(),
   })
+
+  if (creditedDays >= 1 && prevCredited < 1) {
+    await awardBookGoal().catch(() => undefined)
+  }
 
   return { unitsRead, creditedDays, prevCredited, finishedNow, perDay }
 }

@@ -12,6 +12,10 @@ import { BooksView } from './pages/BooksView'
 import { ProgressView } from './pages/ProgressView'
 import { TodayView } from './pages/TodayView'
 import { daysBetweenLocalISO, todayLocalISO } from './lib/dates'
+import { computeEffectiveStreak } from './lib/reading'
+import { LEVELS, levelForPoints, type LevelDef } from './data/levels'
+import { initializeRewards, setRewardsMeta } from './services/rewards'
+import { LevelUpModal } from './components/LevelUpModal'
 import {
   trySendInactivityNotification,
   type ActivitySnapshot,
@@ -133,6 +137,61 @@ export default function App() {
     }
   }, [ready])
 
+  // Celebración al subir de nivel: compara puntos con lastCelebratedLevel.
+  const rewardEvents = useLiveQuery(() => hakhamDB.rewardEvents.toArray(), [])
+  const rewardsMetaRows = useLiveQuery(() => hakhamDB.rewardsMeta.toArray(), [])
+  const [levelUp, setLevelUp] = useState<{
+    level: LevelDef
+    totalPoints: number
+    streak: number
+  } | null>(null)
+  useEffect(() => {
+    if (!ready || rewardEvents === undefined || rewardsMetaRows === undefined) return
+    const totalPoints = rewardEvents.reduce((sum, e) => sum + e.points, 0)
+    const { index } = levelForPoints(totalPoints)
+    const row = rewardsMetaRows.find((r) => r.key === 'lastCelebratedLevel')
+    if (!row) return
+    let celebrated = index
+    try {
+      const parsed = JSON.parse(row.value) as unknown
+      if (typeof parsed === 'number') celebrated = parsed
+    } catch {
+      return
+    }
+    if (index <= celebrated) return
+    const level = LEVELS[index]
+    if (levelUp?.level.level === level.level) return
+    let cancelled = false
+    void (async () => {
+      const [planRows, settingsRow] = await Promise.all([
+        hakhamDB.biblePlan.orderBy('id').toArray(),
+        hakhamDB.settings.get(1),
+      ])
+      const graceRow = rewardsMetaRows.find((r) => r.key === 'graceDates')
+      let graceDates: string[] = []
+      if (graceRow) {
+        try {
+          const parsed = JSON.parse(graceRow.value) as unknown
+          if (Array.isArray(parsed)) {
+            graceDates = parsed.filter((d): d is string => typeof d === 'string')
+          }
+        } catch {
+          graceDates = []
+        }
+      }
+      const streak = computeEffectiveStreak(planRows, {
+        graceDates,
+        lastBibleReadDate: settingsRow?.lastBibleReadDate ?? null,
+      })
+      if (!cancelled) setLevelUp({ level, totalPoints, streak })
+    })()
+    return () => {
+      cancelled = true
+    }
+    // levelUp se consulta solo como candado anti-duplicado de este nivel.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, rewardEvents, rewardsMetaRows])
+
   const [dbError, setDbError] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
   const resetBusy = useRef(false)
@@ -165,6 +224,7 @@ export default function App() {
         if (!cancelled) setStartupActivity(snapshot)
 
         await ensureSeeded()
+        await initializeRewards().catch(() => undefined)
         await updateSettings({ lastActiveDate: today })
         if (prev) await trySendInactivityNotification(prev, snapshot)
       } catch {
@@ -399,6 +459,17 @@ export default function App() {
             </button>
           </div>
         </div>
+      )}
+      {levelUp && (
+        <LevelUpModal
+          level={levelUp.level}
+          totalPoints={levelUp.totalPoints}
+          streak={levelUp.streak}
+          onClose={() => {
+            void setRewardsMeta('lastCelebratedLevel', levelUp.level.level - 1)
+            setLevelUp(null)
+          }}
+        />
       )}
       {feedbackToast && (
         <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[90] flex justify-center px-4">

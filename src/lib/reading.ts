@@ -1,5 +1,5 @@
 import type { BiblePlanDay, BookChapter, BookRecord } from '../db/hakhamDB'
-import { daysBetweenLocalISO, todayLocalISO } from './dates.ts'
+import { daysBetweenLocalISO, parseLocalISO, todayLocalISO } from './dates.ts'
 
 /** Día del año (1-365/366) para la fecha dada. */
 export function dayOfYear(date: Date = new Date()): number {
@@ -54,6 +54,41 @@ export function computeStreak(plan: BiblePlanDay[]): number {
     cursor -= 1
   }
   return streak
+}
+
+export interface EffectiveStreakOptions {
+  /** Fechas (YYYY-MM-DD) protegidas con el Día de gracia. */
+  graceDates?: string[]
+  lastBibleReadDate?: string | null
+  today?: string
+}
+
+/**
+ * Racha efectiva: si solo faltó ayer y esa fecha está protegida con el Día
+ * de gracia, la racha no se corta. Antes del 2027-01-01 nunca se rompe por
+ * fechas ni se consume gracia (la racha base por días del plan manda).
+ */
+export function computeEffectiveStreak(
+  plan: BiblePlanDay[],
+  opts: EffectiveStreakOptions = {},
+): number {
+  const base = computeStreak(plan)
+  const today = opts.today ?? todayLocalISO()
+  if (today < '2027-01-01') return base
+  if (!opts.lastBibleReadDate) return base
+  const gap = daysBetweenLocalISO(opts.lastBibleReadDate, today)
+  if (gap !== 2) return base
+  const yesterday = yesterdayLocalISO(today)
+  if (yesterday && (opts.graceDates ?? []).includes(yesterday)) return base + 1
+  return base
+}
+
+/** Fecha local anterior a `iso` (YYYY-MM-DD), o null si no es válida. */
+export function yesterdayLocalISO(iso: string): string | null {
+  const date = parseLocalISO(iso)
+  if (!date) return null
+  date.setDate(date.getDate() - 1)
+  return todayLocalISO(date)
 }
 
 export interface DailyGoal {

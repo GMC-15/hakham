@@ -14,7 +14,7 @@ import {
 import { hakhamDB, DEFAULT_SETTINGS, updateSettings } from '../db/hakhamDB'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import {
-  computeStreak,
+  computeEffectiveStreak,
   formatTargetDate,
 } from '../lib/reading'
 import {
@@ -34,6 +34,9 @@ import { FeedbackSection } from '../components/FeedbackSection'
 import { AdminFeedbackInbox } from '../components/AdminFeedbackInbox'
 import { AdminMeetingEditor, AdminPrayerInbox } from '../components/AdminPrayerPanels'
 import { AboutSection } from '../components/AboutSection'
+import { LevelStatusCard } from '../components/LevelStatusCard'
+import { ActiveChallengeCard } from '../components/ActiveChallengeCard'
+import { QuickGuideModal } from '../components/QuickGuideModal'
 
 function formatPercent(value: number): string {
   return `${value.toFixed(1).replace('.', ',')} %`
@@ -47,6 +50,8 @@ export function ProgressView() {
     () => hakhamDB.bookDailyLogs.where('date').equals(todayLocalISO()).toArray(),
     [],
   )
+  const rewardsMeta = useLiveQuery(() => hakhamDB.rewardsMeta.toArray(), [])
+  const [showGuide, setShowGuide] = useState(false)
 
   const [backupStatus, setBackupStatus] = useState<string | null>(null)
   const [backupIsError, setBackupIsError] = useState(false)
@@ -66,7 +71,20 @@ export function ProgressView() {
   }
 
   const completed = plan.filter((d) => d.completed)
-  const streak = computeStreak(plan)
+  const graceDates = (() => {
+    const row = rewardsMeta?.find((r) => r.key === 'graceDates')
+    if (!row) return [] as string[]
+    try {
+      const parsed = JSON.parse(row.value) as unknown
+      return Array.isArray(parsed) ? parsed.filter((d): d is string => typeof d === 'string') : []
+    } catch {
+      return [] as string[]
+    }
+  })()
+  const streak = computeEffectiveStreak(plan, {
+    graceDates,
+    lastBibleReadDate: settings?.lastBibleReadDate ?? null,
+  })
   const total = plan.length
   const annualPercent = total > 0 ? (completed.length / total) * 100 : 0
   // La meta anual cuenta SOLO libros personales; las Biblias nunca suman aquí.
@@ -241,6 +259,10 @@ export function ProgressView() {
           </div>
         ))}
       </section>
+
+      <LevelStatusCard />
+
+      <ActiveChallengeCard />
 
       {/* Año Bíblico: barra anual + mapa de días */}
       <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
@@ -507,6 +529,13 @@ export function ProgressView() {
         >
           Ver recorrido inicial
         </button>
+        <button
+          type="button"
+          onClick={() => setShowGuide(true)}
+          className="mt-1.5 ml-4 text-sm font-medium text-stone-500 underline underline-offset-4 active:text-stone-800"
+        >
+          Guía rápida
+        </button>
 
         {isAdmin && (
           <p className="mt-2 text-[11px] leading-relaxed text-stone-400">
@@ -578,6 +607,7 @@ export function ProgressView() {
         )}
       </section>
 
+      <QuickGuideModal open={showGuide} onClose={() => setShowGuide(false)} />
     </div>
   )
 }

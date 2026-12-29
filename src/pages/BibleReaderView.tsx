@@ -37,6 +37,7 @@ import {
   evaluateBibleAutoComplete,
   saveChapterProgress,
 } from '../lib/bibleAutoComplete'
+import { awardNote } from '../services/rewards'
 
 const THEMES: Record<
   ReaderTheme,
@@ -295,6 +296,9 @@ export function BibleReaderView({
     setNoteOpen(false)
     setSelection([])
     setNotice(note ? 'Nota guardada' : 'Resaltado guardado')
+    if (note.trim().length > 0) {
+      await awardNote().catch(() => undefined)
+    }
   }
 
   const handleDeleteNote = async () => {
