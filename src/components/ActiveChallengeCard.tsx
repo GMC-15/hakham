@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Check, ChevronDown, ChevronUp, Flag, Share2, Undo2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Check, ChevronDown, ChevronUp, Flag, Share2, Undo2, X } from 'lucide-react'
 import { hakhamDB } from '../db/hakhamDB'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import { CHALLENGES_2027, activeChallengeForDate } from '../data/challenges2027'
@@ -15,11 +15,22 @@ function formatRange(start: string, end: string): string {
   return `${fmt(start)} – ${fmt(end)}`
 }
 
-/** Reto quincenal activo + lista desplegable de los 26 (reutilizable en Home). */
-export function ActiveChallengeCard() {
+interface ActiveChallengeCardProps {
+  variant?: 'card' | 'carousel'
+  onOverlayOpen?: (open: boolean) => void
+}
+
+/** Reto quincenal activo + lista de los 26 (reutilizable en Home). */
+export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveChallengeCardProps) {
   const progressRows = useLiveQuery(() => hakhamDB.challengeProgress.toArray(), [])
   const [showAll, setShowAll] = useState(false)
+  const [showSheet, setShowSheet] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+
+  useEffect(() => {
+    onOverlayOpen?.(showSheet)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showSheet])
 
   if (progressRows === undefined) {
     return (
@@ -87,6 +98,178 @@ export function ActiveChallengeCard() {
         setNotice('No se pudo compartir.')
       }
     }
+  }
+
+  const challengeList = (
+    <ul className="divide-y divide-stone-100">
+      {CHALLENGES_2027.map((c) => {
+        const r = progressById.get(c.id)
+        const done = r?.completedAt != null || (r?.completedSteps ?? 0) >= c.targetCount
+        const isActive = c.id === challenge.id
+        return (
+          <li key={c.id} className="flex items-center gap-2 py-2 text-sm">
+            <span
+              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                done
+                  ? 'bg-emerald-600 text-white'
+                  : isActive
+                    ? 'bg-[#E99313] text-[#1A1513]'
+                    : 'bg-stone-100 text-stone-500'
+              }`}
+            >
+              {done ? <Check className="h-3.5 w-3.5" /> : c.id}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium text-stone-800">{c.name}</span>
+              <span className="block text-xs text-stone-400">{formatRange(c.start, c.end)}</span>
+            </span>
+            <span className="shrink-0 text-xs text-stone-500">
+              {done
+                ? 'Completado'
+                : `${Math.min(r?.completedSteps ?? 0, c.targetCount)}/${c.targetCount}`}
+            </span>
+          </li>
+        )
+      })}
+    </ul>
+  )
+
+  if (variant === 'carousel') {
+    return (
+      <div className="flex h-full flex-col justify-between p-4">
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="flex items-center gap-1.5 font-serif text-lg font-semibold text-[#F9F6F0]">
+              <Flag className="h-4 w-4 text-[#C59827]" />
+              Challenge
+            </h3>
+            <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-bold text-[#EAD9B8]">
+              {challenge.id} / 26
+              {upcoming ? ' · Inicia 1 ene' : ''}
+            </span>
+          </div>
+          <p className="mt-1 text-[11px] font-semibold tracking-wide text-[#C59827] uppercase">
+            {formatRange(challenge.start, challenge.end)}
+          </p>
+          <h4 className="mt-0.5 truncate font-serif text-xl leading-tight font-semibold text-[#F9F6F0]">
+            {challenge.name}
+          </h4>
+          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-stone-300">
+            {challenge.description}
+          </p>
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between text-xs text-stone-200">
+            {completed ? (
+              <span className="flex items-center gap-1 font-semibold text-emerald-300">
+                <Check className="h-3.5 w-3.5" /> Completado · +150 pts
+              </span>
+            ) : (
+              <span>
+                <strong className="text-white">{completedSteps}</strong> / {challenge.targetCount}{' '}
+                pasos
+              </span>
+            )}
+            {challenge.share && (
+              <button
+                type="button"
+                onClick={() => void shareChallenge()}
+                aria-label="Compartir reto"
+                className="flex min-h-9 items-center gap-1 rounded-lg bg-white/10 px-2.5 font-semibold text-stone-100 active:bg-white/20"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                Compartir
+              </button>
+            )}
+          </div>
+          <div
+            className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/15"
+            role="progressbar"
+            aria-valuenow={completedSteps}
+            aria-valuemin={0}
+            aria-valuemax={challenge.targetCount}
+            aria-label={`Progreso del reto ${challenge.name}`}
+          >
+            <div
+              className="h-full rounded-full bg-[#C59827] transition-all"
+              style={{ width: `${Math.round((completedSteps / challenge.targetCount) * 100)}%` }}
+            />
+          </div>
+          <div className="mt-3 flex items-center gap-2">
+            {!completed ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => void registerStep()}
+                  className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#C59827] px-3 text-sm font-bold text-[#1A1513] active:opacity-85"
+                >
+                  <Check className="h-4 w-4" />
+                  Registrar avance
+                </button>
+                {completedSteps > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => void undoStep()}
+                    aria-label="Deshacer último paso"
+                    className="flex min-h-11 w-11 items-center justify-center rounded-xl border border-white/25 text-stone-100 active:bg-white/10"
+                  >
+                    <Undo2 className="h-4 w-4" />
+                  </button>
+                )}
+              </>
+            ) : (
+              <span className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600/25 text-sm font-bold text-emerald-200">
+                <Check className="h-4 w-4" />
+                Completado · +150 pts
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowSheet(true)}
+              className="flex min-h-11 items-center rounded-xl border border-white/25 px-3 text-sm font-semibold text-stone-100 active:bg-white/10"
+            >
+              Ver retos
+            </button>
+          </div>
+          {notice && (
+            <p role="status" className="mt-1.5 text-xs font-medium text-emerald-300">
+              {notice}
+            </p>
+          )}
+        </div>
+
+        {showSheet && (
+          <div
+            className="fixed inset-0 z-[96] flex items-end justify-center bg-[#1A1513]/70 px-4 pb-6 backdrop-blur-[2px] sm:items-center"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Los 26 retos"
+            onClick={() => setShowSheet(false)}
+          >
+            <div
+              className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="font-serif text-lg font-semibold text-stone-900">
+                  Ver los 26 retos
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowSheet(false)}
+                  aria-label="Cerrar retos"
+                  className="flex h-10 w-10 items-center justify-center rounded-full text-stone-500 active:bg-stone-100"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <div className="mt-2">{challengeList}</div>
+            </div>
+          </div>
+        )}
+      </div>
+    )
   }
 
   return (
@@ -186,39 +369,7 @@ export function ActiveChallengeCard() {
         {showAll ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
       </button>
 
-      {showAll && (
-        <ul className="mt-3 divide-y divide-stone-100">
-          {CHALLENGES_2027.map((c) => {
-            const r = progressById.get(c.id)
-            const done = r?.completedAt != null || (r?.completedSteps ?? 0) >= c.targetCount
-            const isActive = c.id === challenge.id
-            return (
-              <li key={c.id} className="flex items-center gap-2 py-2 text-sm">
-                <span
-                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
-                    done
-                      ? 'bg-emerald-600 text-white'
-                      : isActive
-                        ? 'bg-[#E99313] text-[#1A1513]'
-                        : 'bg-stone-100 text-stone-500'
-                  }`}
-                >
-                  {done ? <Check className="h-3.5 w-3.5" /> : c.id}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium text-stone-800">{c.name}</span>
-                  <span className="block text-xs text-stone-400">{formatRange(c.start, c.end)}</span>
-                </span>
-                <span className="shrink-0 text-xs text-stone-500">
-                  {done
-                    ? 'Completado'
-                    : `${Math.min(r?.completedSteps ?? 0, c.targetCount)}/${c.targetCount}`}
-                </span>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+      {showAll && <div className="mt-3">{challengeList}</div>}
     </section>
   )
 }

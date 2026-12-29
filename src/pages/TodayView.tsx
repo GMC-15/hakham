@@ -19,8 +19,7 @@ import {
 } from '../lib/notify'
 import type { TabId } from '../components/Layout/BottomNav'
 import { PrayerSection } from '../components/PrayerSection'
-import { LevelStatusCard } from '../components/LevelStatusCard'
-import { ActiveChallengeCard } from '../components/ActiveChallengeCard'
+import { HomeCarousel } from '../components/HomeCarousel'
 import { QuickGuideModal } from '../components/QuickGuideModal'
 
 interface TodayViewProps {
@@ -193,9 +192,7 @@ export function TodayView({
         <h1 className="mt-1 font-serif text-3xl font-semibold text-stone-900">Home</h1>
       </div>
 
-      <LevelStatusCard onGuide={() => setShowGuide(true)} />
-
-      <ActiveChallengeCard />
+      <HomeCarousel onGuide={() => setShowGuide(true)} externalPaused={showGuide} />
 
       {showInactivityAlert && (
         <section className="rounded-3xl border border-amber-200 bg-amber-50 p-5 shadow-sm">
@@ -229,11 +226,18 @@ export function TodayView({
           <h2 className="text-xs font-semibold tracking-widest text-stone-500 uppercase">
             Lectura de hoy
           </h2>
-          {today && (
-            <span className="rounded-full bg-stone-100 px-2.5 py-1 text-[11px] font-semibold text-stone-600">
-              {today.dateLabel}
-            </span>
-          )}
+          <span className="flex items-center gap-1.5">
+            {todayLocalISO() < '2027-01-01' && (
+              <span className="rounded-full bg-[#C59827]/15 px-2.5 py-1 text-[11px] font-bold text-[#8A6D1F]">
+                Inicia 1 ene
+              </span>
+            )}
+            {today && (
+              <span className="rounded-full bg-stone-100 px-2.5 py-1 text-[11px] font-semibold text-stone-600">
+                {today.dateLabel}
+              </span>
+            )}
+          </span>
         </div>
 
         <ul className="mt-4 space-y-2">

@@ -14,6 +14,7 @@ export function shouldShowInactivityAlert(
   snapshot: ActivitySnapshot,
   settings: Pick<HakhamSettings, 'lastReminderDismissedDate'>,
 ): boolean {
+  if (todayLocalISO() < '2027-01-01') return false
   if (settings.lastReminderDismissedDate === todayLocalISO()) return false
   const { daysSinceActive, daysSinceBibleRead } = snapshot
   return (daysSinceActive !== null && daysSinceActive >= 2) ||
@@ -30,6 +31,7 @@ export async function trySendInactivityNotification(
   snapshot: ActivitySnapshot,
 ): Promise<boolean> {
   try {
+    if (todayLocalISO() < '2027-01-01') return false
     if (!prevSettings?.remindersEnabled) return false
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
       return false

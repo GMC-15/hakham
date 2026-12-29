@@ -1,0 +1,187 @@
+import { loadLevelCardLogo } from './levelCard'
+
+export type VerseCardBgKey = 'espresso' | 'crema' | 'negro' | 'sepia' | 'oro'
+export type VerseCardFormat = 'square' | 'story'
+
+export interface VerseCardData {
+  text: string
+  referenceLabel: string
+  versionLabel: string
+}
+
+export interface VerseCardOptions {
+  format: VerseCardFormat
+  bg: VerseCardBgKey
+}
+
+export const VERSE_CARD_BGS: Array<{ key: VerseCardBgKey; label: string; swatch: string }> = [
+  { key: 'espresso', label: 'Espresso', swatch: '#1A1513' },
+  { key: 'crema', label: 'Crema Lino', swatch: '#F9F6F0' },
+  { key: 'negro', label: 'Negro', swatch: '#000000' },
+  { key: 'sepia', label: 'Sepia', swatch: '#EFE3C8' },
+  { key: 'oro', label: 'Oro', swatch: '#C59827' },
+]
+
+function resolveBg(key: VerseCardBgKey): { bg: string; text: string; muted: string; dark: boolean } {
+  switch (key) {
+    case 'crema':
+      return { bg: '#F9F6F0', text: '#1A1513', muted: '#6B6257', dark: false }
+    case 'negro':
+      return { bg: '#000000', text: '#F9F6F0', muted: '#CFC8BA', dark: true }
+    case 'sepia':
+      return { bg: '#EFE3C8', text: '#33241A', muted: '#77644A', dark: false }
+    case 'oro':
+      return { bg: '#C59827', text: '#1A1513', muted: '#4A3A12', dark: false }
+    default:
+      return { bg: '#1A1513', text: '#F9F6F0', muted: '#D6D0C4', dark: true }
+  }
+}
+
+function wrapText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+): string[] {
+  const words = text.split(/\s+/).filter(Boolean)
+  const lines: string[] = []
+  let current = ''
+  for (const word of words) {
+    const trial = current ? `${current} ${word}` : word
+    if (ctx.measureText(trial).width <= maxWidth || !current) {
+      current = trial
+    } else {
+      lines.push(current)
+      current = word
+    }
+  }
+  if (current) lines.push(current)
+  return lines
+}
+
+/** Dibuja la tarjeta de versículo 1080×1080 o 1080×1920 con logo transparente. */
+export function drawVerseCard(
+  canvas: HTMLCanvasElement,
+  data: VerseCardData,
+  opts: VerseCardOptions,
+  logo: HTMLImageElement | null,
+): boolean {
+  const width = 1080
+  const height = opts.format === 'square' ? 1080 : 1920
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return false
+  const colors = resolveBg(opts.bg)
+  const accent = opts.bg === 'crema' || opts.bg === 'sepia' || opts.bg === 'oro' ? '#C59827' : '#E99313'
+  const story = opts.format === 'story'
+
+  ctx.fillStyle = colors.bg
+  ctx.fillRect(0, 0, width, height)
+  ctx.strokeStyle = accent
+  ctx.globalAlpha = 0.55
+  ctx.lineWidth = 3
+  ctx.strokeRect(36, 36, width - 72, height - 72)
+  ctx.globalAlpha = 0.3
+  ctx.lineWidth = 1.5
+  ctx.strokeRect(48, 48, width - 96, height - 96)
+  ctx.globalAlpha = 1
+
+  const logoY = story ? 170 : 84
+  const logoH = 150
+  if (logo && logo.naturalWidth > 0 && logo.naturalHeight > 0) {
+    if (colors.dark) {
+      const halo = ctx.createRadialGradient(
+        width / 2,
+        logoY + logoH / 2,
+        10,
+        width / 2,
+        logoY + logoH / 2,
+        240,
+      )
+      halo.addColorStop(0, 'rgba(233,147,19,0.28)')
+      halo.addColorStop(1, 'rgba(233,147,19,0)')
+      ctx.fillStyle = halo
+      ctx.fillRect(width / 2 - 260, logoY - 60, 520, logoH + 120)
+    }
+    const ratio = logo.naturalWidth / logo.naturalHeight
+    const logoW = Math.min(430, logoH * ratio)
+    ctx.drawImage(logo, (width - logoW) / 2, logoY, logoW, logoW / ratio)
+  }
+
+  const quoteCenterY = story ? 980 : 540
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  let fontSize = story ? 58 : 54
+  let lines: string[] = []
+  const maxTextHeight = story ? 760 : 420
+  for (;;) {
+    ctx.font = `600 ${fontSize}px Merriweather, Georgia, "Times New Roman", serif`
+    lines = wrapText(ctx, data.text, width * 0.82)
+    if (lines.length * fontSize * 1.4 <= maxTextHeight || fontSize <= 30) break
+    fontSize -= 4
+  }
+  const lineHeight = fontSize * 1.4
+  const startY = quoteCenterY - (lines.length * lineHeight) / 2 + lineHeight / 2
+  ctx.fillStyle = colors.text
+  lines.forEach((line, i) => {
+    ctx.fillText(line, width / 2, startY + i * lineHeight)
+  })
+
+  const refY = quoteCenterY + (lines.length * lineHeight) / 2 + 52
+  ctx.fillStyle = colors.text
+  ctx.font = `700 42px system-ui, -apple-system, "Segoe UI", sans-serif`
+  ctx.fillText(data.referenceLabel, width / 2, refY)
+  ctx.fillStyle = colors.muted
+  ctx.font = `500 32px system-ui, -apple-system, "Segoe UI", sans-serif`
+  ctx.fillText(data.versionLabel, width / 2, refY + 58)
+
+  ctx.fillStyle = accent
+  ctx.font = `700 34px system-ui, -apple-system, "Segoe UI", sans-serif`
+  ctx.fillText('hakham.vercel.app', width / 2, height - 110)
+  return true
+}
+
+export async function generateVerseCardBlob(
+  data: VerseCardData,
+  opts: VerseCardOptions,
+): Promise<Blob | null> {
+  const canvas = document.createElement('canvas')
+  const logo = await loadLevelCardLogo()
+  if (!drawVerseCard(canvas, data, opts, logo)) return null
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
+}
+
+function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 4000)
+}
+
+export async function shareVerseCard(
+  data: VerseCardData,
+  opts: VerseCardOptions,
+): Promise<'shared' | 'downloaded' | 'failed'> {
+  const blob = await generateVerseCardBlob(data, opts)
+  if (!blob) return 'failed'
+  const file = new File(
+    [blob],
+    `hakham-versiculo-${opts.format === 'story' ? 'historia' : 'cuadrada'}.png`,
+    { type: 'image/png' },
+  )
+  const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean }
+  if (nav.share && nav.canShare?.({ files: [file] })) {
+    try {
+      await nav.share({ files: [file], title: 'Hakham · Versículo del día' })
+      return 'shared'
+    } catch {
+      // Fallback a descarga.
+    }
+  }
+  downloadBlob(blob, file.name)
+  return 'downloaded'
+}
