@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Share2, X } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { Check, Download, Link2, Share2, X } from 'lucide-react'
 import {
   LEVEL_CARD_BGS,
   drawLevelCard,
+  generateLevelCardBlob,
   loadLevelCardLogo,
   shareLevelCard,
   type LevelCardBgKey,
@@ -10,6 +12,7 @@ import {
   type LevelCardFormat,
   type LevelCardOptions,
 } from '../lib/levelCard'
+import { copyTextWithFallback, useBodyScrollLock, useEscapeKey } from '../lib/modalHooks'
 
 interface PickerProps {
   bg: LevelCardBgKey
@@ -56,7 +59,7 @@ export function LevelCardOptionsPicker({ bg, onBg, format, onFormat, variant = '
           onClick={() => onFormat('square')}
           className={chip(format === 'square')}
         >
-          Cuadrada
+          Cuadrado (1:1)
         </button>
         <button
           type="button"
@@ -64,7 +67,7 @@ export function LevelCardOptionsPicker({ bg, onBg, format, onFormat, variant = '
           onClick={() => onFormat('story')}
           className={chip(format === 'story')}
         >
-          Historia
+          Historia (9:16)
         </button>
       </div>
     </div>
@@ -76,13 +79,17 @@ interface LevelShareModalProps {
   onClose: () => void
 }
 
-/** Vista previa y envío de la tarjeta PNG de nivel. */
+/** Vista previa y envío de la tarjeta PNG de nivel (portal a document.body). */
 export function LevelShareModal({ data, onClose }: LevelShareModalProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [bg, setBg] = useState<LevelCardBgKey>('espresso')
   const [format, setFormat] = useState<LevelCardFormat>('square')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+
+  useBodyScrollLock(true)
+  useEscapeKey(true, onClose)
 
   useEffect(() => {
     let cancelled = false
@@ -110,17 +117,59 @@ export function LevelShareModal({ data, onClose }: LevelShareModalProps) {
     }
   }
 
-  return (
+  const handleDownload = async () => {
+    setBusy(true)
+    setNotice(null)
+    try {
+      const blob = await generateLevelCardBlob(data, { bg, format })
+      if (!blob) throw new Error('no-blob')
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `hakham-nivel-${data.level.name.toLowerCase()}-${format === 'story' ? 'historia' : 'cuadrada'}.png`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000)
+      onClose()
+    } catch {
+      setNotice('No se pudo descargar la tarjeta.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleCopy = async () => {
+    const text = `Nivel ${data.level.name} · ${data.totalPoints.toLocaleString('es-ES')} pts · Racha ${data.streak} días · hakham.vercel.app`
+    const ok = await copyTextWithFallback(text)
+    if (ok) {
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2000)
+    } else {
+      setNotice('No se pudo copiar el texto.')
+    }
+  }
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-[96] flex items-end justify-center bg-[#1A1513]/70 px-4 pb-6 backdrop-blur-[2px] sm:items-center"
+      className="fixed inset-0 z-[100] flex items-end justify-center bg-[#1A1513]/70 px-4 backdrop-blur-[2px] sm:items-center"
+      style={{
+        paddingTop: 'calc(env(safe-area-inset-top, 0px) + 12px)',
+        paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)',
+      }}
       role="dialog"
       aria-modal="true"
       aria-label="Compartir tarjeta de nivel"
       onClick={onClose}
+      onTouchStart={(e) => e.stopPropagation()}
+      onTouchEnd={(e) => e.stopPropagation()}
     >
       <div
         className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
+        onTouchEnd={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
           <h2 className="font-serif text-lg font-semibold text-stone-900">Compartir nivel</h2>
@@ -128,14 +177,18 @@ export function LevelShareModal({ data, onClose }: LevelShareModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="flex h-10 w-10 items-center justify-center rounded-full text-stone-500 active:bg-stone-100"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-stone-500 active:bg-stone-100"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="mx-auto mt-3 w-full max-w-55">
-          <canvas ref={canvasRef} className="h-auto w-full rounded-2xl border border-stone-200" />
+        <div className={`mx-auto mt-3 w-full ${format === 'story' ? 'max-w-40' : 'max-w-55'}`}>
+          <canvas
+            ref={canvasRef}
+            className="h-auto w-full rounded-2xl border border-stone-200"
+            style={{ maxHeight: '44dvh' }}
+          />
         </div>
 
         <div className="mt-4">
@@ -157,7 +210,27 @@ export function LevelShareModal({ data, onClose }: LevelShareModalProps) {
           <Share2 className="h-5 w-5" />
           {busy ? 'Generando…' : 'Compartir'}
         </button>
+        <div className="mt-2 flex gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void handleDownload()}
+            className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-stone-200 text-sm font-semibold text-stone-700 active:bg-stone-100 disabled:opacity-40"
+          >
+            <Download className="h-4 w-4" />
+            Descargar
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleCopy()}
+            className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-stone-200 text-sm font-semibold text-stone-700 active:bg-stone-100"
+          >
+            {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Link2 className="h-4 w-4" />}
+            {copied ? 'Copiado' : 'Copiar texto'}
+          </button>
+        </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

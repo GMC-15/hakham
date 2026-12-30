@@ -1,11 +1,14 @@
 import { useState } from 'react'
-import { Share2, X } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { Check, Download, Link2, Share2, X } from 'lucide-react'
 import type { LevelDef } from '../data/levels'
 import {
+  generateLevelCardBlob,
   shareLevelCard,
   type LevelCardBgKey,
   type LevelCardFormat,
 } from '../lib/levelCard'
+import { copyTextWithFallback, useBodyScrollLock, useEscapeKey } from '../lib/modalHooks'
 import { GemBadge } from './GemBadge'
 import { LevelCardOptionsPicker } from './LevelShareModal'
 
@@ -16,27 +19,67 @@ interface LevelUpModalProps {
   onClose: () => void
 }
 
-/** Celebración breve al subir de nivel, con tarjeta PNG compartible. */
+/** Celebración breve al subir de nivel, con tarjeta PNG compartible (portal). */
 export function LevelUpModal({ level, totalPoints, streak, onClose }: LevelUpModalProps) {
   const [bg, setBg] = useState<LevelCardBgKey>('espresso')
   const [format, setFormat] = useState<LevelCardFormat>('square')
+  const [copied, setCopied] = useState(false)
+
+  useBodyScrollLock(true)
+  useEscapeKey(true, onClose)
+
   const handleShare = async () => {
     await shareLevelCard({ level, totalPoints, streak }, { bg, format }).catch(
       () => undefined,
     )
   }
 
-  return (
+  const handleDownload = async () => {
+    try {
+      const blob = await generateLevelCardBlob({ level, totalPoints, streak }, { bg, format })
+      if (!blob) return
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `hakham-nivel-${level.name.toLowerCase()}-${format === 'story' ? 'historia' : 'cuadrada'}.png`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000)
+    } catch {
+      // Sin descarga: la celebración sigue abierta para reintentar Compartir.
+    }
+  }
+
+  const handleCopy = async () => {
+    const text = `Nivel ${level.name} · ${totalPoints.toLocaleString('es-ES')} pts · Racha ${streak} días · hakham.vercel.app`
+    const ok = await copyTextWithFallback(text)
+    if (ok) {
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2000)
+    }
+  }
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-[95] flex items-end justify-center bg-[#1A1513]/70 px-4 pb-6 backdrop-blur-[2px] sm:items-center"
+      className="fixed inset-0 z-[100] flex items-end justify-center bg-[#1A1513]/70 px-4 backdrop-blur-[2px] sm:items-center"
+      style={{
+        paddingTop: 'calc(env(safe-area-inset-top, 0px) + 12px)',
+        paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)',
+      }}
       role="dialog"
       aria-modal="true"
       aria-label={`Nuevo nivel ${level.name}`}
       onClick={onClose}
+      onTouchStart={(e) => e.stopPropagation()}
+      onTouchEnd={(e) => e.stopPropagation()}
     >
       <div
-        className="level-up-in w-full max-w-md rounded-3xl bg-[#1A1513] p-6 text-center shadow-2xl"
+        className="level-up-in max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-[#1A1513] p-6 text-center shadow-2xl"
         onClick={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
+        onTouchEnd={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between">
           <span className="w-10" aria-hidden />
@@ -54,7 +97,7 @@ export function LevelUpModal({ level, totalPoints, streak, onClose }: LevelUpMod
             type="button"
             onClick={onClose}
             aria-label="Cerrar celebración"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-stone-300 active:bg-stone-800"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-stone-300 active:bg-stone-800"
           >
             <X className="h-5 w-5" />
           </button>
@@ -96,7 +139,26 @@ export function LevelUpModal({ level, totalPoints, streak, onClose }: LevelUpMod
             Continuar
           </button>
         </div>
+        <div className="mt-2 flex gap-2">
+          <button
+            type="button"
+            onClick={() => void handleDownload()}
+            className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-stone-600 text-sm font-semibold text-stone-200 active:bg-stone-800"
+          >
+            <Download className="h-4 w-4" />
+            Descargar
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleCopy()}
+            className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-stone-600 text-sm font-semibold text-stone-200 active:bg-stone-800"
+          >
+            {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Link2 className="h-4 w-4" />}
+            {copied ? 'Copiado' : 'Copiar texto'}
+          </button>
+        </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

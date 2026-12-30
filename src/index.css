@@ -20,6 +20,21 @@ body {
   padding-top: env(safe-area-inset-top);
 }
 
+/*
+ * Cabeceras de lectura: safe area + aire extra para que el botón Volver y las
+ * opciones queden claramente bajo el notch/Dynamic Island también cuando
+ * env() se resuelve justo al transicionar vistas en iOS standalone.
+ */
+.pt-safe-plus {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 14px);
+}
+
+@supports (-webkit-touch-callout: none) {
+  .pt-safe-plus {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 16px);
+  }
+}
+
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
 }

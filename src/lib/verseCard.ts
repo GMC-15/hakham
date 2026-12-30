@@ -16,20 +16,20 @@ export interface VerseCardOptions {
 
 export const VERSE_CARD_BGS: Array<{ key: VerseCardBgKey; label: string; swatch: string }> = [
   { key: 'espresso', label: 'Espresso', swatch: '#1A1513' },
-  { key: 'crema', label: 'Crema Lino', swatch: '#F9F6F0' },
-  { key: 'negro', label: 'Negro', swatch: '#000000' },
-  { key: 'sepia', label: 'Sepia', swatch: '#EFE3C8' },
+  { key: 'crema', label: 'Crema Lino', swatch: '#F6F1E7' },
+  { key: 'negro', label: 'Negro', swatch: '#10100F' },
+  { key: 'sepia', label: 'Sepia', swatch: '#3B2C20' },
   { key: 'oro', label: 'Oro', swatch: '#C59827' },
 ]
 
 function resolveBg(key: VerseCardBgKey): { bg: string; text: string; muted: string; dark: boolean } {
   switch (key) {
     case 'crema':
-      return { bg: '#F9F6F0', text: '#1A1513', muted: '#6B6257', dark: false }
+      return { bg: '#F6F1E7', text: '#1A1513', muted: '#6B6257', dark: false }
     case 'negro':
-      return { bg: '#000000', text: '#F9F6F0', muted: '#CFC8BA', dark: true }
+      return { bg: '#10100F', text: '#F9F6F0', muted: '#CFC8BA', dark: true }
     case 'sepia':
-      return { bg: '#EFE3C8', text: '#33241A', muted: '#77644A', dark: false }
+      return { bg: '#3B2C20', text: '#F6F1E7', muted: '#D8C6A8', dark: true }
     case 'oro':
       return { bg: '#C59827', text: '#1A1513', muted: '#4A3A12', dark: false }
     default:
@@ -72,7 +72,7 @@ export function drawVerseCard(
   const ctx = canvas.getContext('2d')
   if (!ctx) return false
   const colors = resolveBg(opts.bg)
-  const accent = opts.bg === 'crema' || opts.bg === 'sepia' || opts.bg === 'oro' ? '#C59827' : '#E99313'
+  const accent = opts.bg === 'crema' || opts.bg === 'oro' ? '#C59827' : '#E99313'
   const story = opts.format === 'story'
 
   ctx.fillStyle = colors.bg

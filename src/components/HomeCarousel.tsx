@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   Bookmark,
   BookmarkCheck,
@@ -24,6 +25,7 @@ import {
   getCachedMeeting,
   type MeetingWindow,
 } from '../services/prayerMeeting'
+import { useBodyScrollLock, useEscapeKey } from '../lib/modalHooks'
 import { LevelStatusCard } from './LevelStatusCard'
 import { ActiveChallengeCard } from './ActiveChallengeCard'
 import { VerseShareModal } from './VerseShareModal'
@@ -37,6 +39,9 @@ function VerseSlide({ onOverlayChange }: { onOverlayChange: (open: boolean) => v
   const [reflectOpen, setReflectOpen] = useState(false)
   const [reflectText, setReflectText] = useState('')
   const [shareOpen, setShareOpen] = useState(false)
+
+  useBodyScrollLock(reflectOpen)
+  useEscapeKey(reflectOpen, () => setReflectOpen(false))
 
   useEffect(() => {
     let cancelled = false
@@ -181,18 +186,29 @@ function VerseSlide({ onOverlayChange }: { onOverlayChange: (open: boolean) => v
         </button>
       </div>
 
-      {reflectOpen && verse && (
-        <div
-          className="fixed inset-0 z-[96] flex items-end justify-center bg-[#1A1513]/70 px-4 pb-6 backdrop-blur-[2px] sm:items-center"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Reflexionar"
-          onClick={() => setReflectOpen(false)}
-        >
+      {reflectOpen &&
+        verse &&
+        createPortal(
           <div
-            className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[100] flex items-end justify-center bg-[#1A1513]/70 px-4 backdrop-blur-[2px] sm:items-center"
+            style={{
+              paddingTop: 'calc(env(safe-area-inset-top, 0px) + 12px)',
+              paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)',
+            }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Reflexionar"
+            onClick={() => setReflectOpen(false)}
+            onTouchStart={(e) => e.stopPropagation()}
+            onTouchEnd={(e) => e.stopPropagation()}
           >
+            <div
+              className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
+              onTouchEnd={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
+            >
             <div className="flex items-center justify-between">
               <h3 className="font-serif text-lg font-semibold text-stone-900">Reflexionar</h3>
               <button
@@ -237,9 +253,10 @@ function VerseSlide({ onOverlayChange }: { onOverlayChange: (open: boolean) => v
             >
               Guardar
             </button>
-          </div>
-        </div>
-      )}
+            </div>
+          </div>,
+          document.body,
+        )}
 
       {shareOpen && verse && (
         <VerseShareModal

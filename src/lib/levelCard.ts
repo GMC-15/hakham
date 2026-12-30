@@ -16,10 +16,10 @@ export interface LevelCardOptions {
 
 export const LEVEL_CARD_BGS: Array<{ key: LevelCardBgKey; label: string; swatch: string }> = [
   { key: 'espresso', label: 'Espresso', swatch: '#1A1513' },
-  { key: 'crema', label: 'Crema Lino', swatch: '#F9F6F0' },
-  { key: 'negro', label: 'Negro', swatch: '#000000' },
+  { key: 'crema', label: 'Crema Lino', swatch: '#F6F1E7' },
+  { key: 'negro', label: 'Negro', swatch: '#10100F' },
   { key: 'nivel', label: 'Color del nivel', swatch: '#C59827' },
-  { key: 'sepia', label: 'Sepia', swatch: '#EFE3C8' },
+  { key: 'sepia', label: 'Sepia', swatch: '#3B2C20' },
 ]
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -43,11 +43,11 @@ interface ResolvedBg {
 function resolveBg(key: LevelCardBgKey, level: LevelDef): ResolvedBg {
   switch (key) {
     case 'crema':
-      return { bg: '#F9F6F0', text: '#1A1513', muted: '#6B6257', dark: false }
+      return { bg: '#F6F1E7', text: '#1A1513', muted: '#6B6257', dark: false }
     case 'negro':
-      return { bg: '#000000', text: '#F9F6F0', muted: '#CFC8BA', dark: true }
+      return { bg: '#10100F', text: '#F9F6F0', muted: '#CFC8BA', dark: true }
     case 'sepia':
-      return { bg: '#EFE3C8', text: '#33241A', muted: '#77644A', dark: false }
+      return { bg: '#3B2C20', text: '#F6F1E7', muted: '#D8C6A8', dark: true }
     case 'nivel': {
       const dark = luminance(level.primary) < 0.6
       return {

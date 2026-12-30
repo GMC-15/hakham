@@ -146,6 +146,7 @@ export function ReaderView({ bookId, onBack }: ReaderViewProps) {
   const [renderNonce, setRenderNonce] = useState(0)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const lastScrollTopRef = useRef(0)
   const pdfLoadedFor = useRef<number | null>(null)
   const fullscreenRequested = useRef(false)
   const pendingRestore = useRef(true)
@@ -429,6 +430,12 @@ export function ReaderView({ bookId, onBack }: ReaderViewProps) {
   const handleScroll = () => {
     const el = scrollRef.current
     if (!el) return
+    // Scroll hacia arriba (incl. rebote elástico de iOS): volver a mostrar la cabecera.
+    const currentTop = el.scrollTop
+    if (!controlsVisible && lastScrollTopRef.current - currentTop > 8) {
+      setControlsVisible(true)
+    }
+    lastScrollTopRef.current = currentTop
     const max = el.scrollHeight - el.clientHeight
     const ratio = max > 0 ? el.scrollTop / max : 0
     if (lastSavedRatio.current !== null && Math.abs(ratio - lastSavedRatio.current) < 0.01) {
@@ -557,7 +564,7 @@ export function ReaderView({ bookId, onBack }: ReaderViewProps) {
 
       {controlsVisible && (
         <header
-          className="pt-safe relative z-30 shrink-0"
+          className="pt-safe-plus relative z-30 shrink-0 shadow-[0_1px_0_0_rgba(0,0,0,0.06)]"
           style={{ backgroundColor: theme.bg, borderBottom: `1px solid ${theme.border}` }}
         >
           <div className="mx-auto flex h-14 w-full max-w-md items-center gap-1 px-3">
@@ -771,14 +778,32 @@ export function ReaderView({ bookId, onBack }: ReaderViewProps) {
         </header>
       )}
 
+      {!controlsVisible && (
+        <button
+          type="button"
+          aria-label="Mostrar opciones de lectura"
+          onClick={() => setControlsVisible(true)}
+          className="fixed inset-x-0 top-0 z-30 w-full"
+          style={{ height: 'calc(env(safe-area-inset-top, 0px) + 44px)' }}
+        />
+      )}
+
       {/* Contenido desplazable: un toque en cualquier parte alterna los controles */}
       <main
         ref={scrollRef}
         onScroll={handleScroll}
         onClick={handleMainTap}
         className={`min-h-0 flex-1 ${isPdf && pdfZoom > 100 ? 'overflow-auto' : 'overflow-y-auto'}`}
+        style={{ overscrollBehaviorY: 'contain' }}
       >
-        <div className={isPdf ? 'mx-auto w-full max-w-md py-5' : 'mx-auto w-full max-w-md px-4 py-5'}>
+        <div
+          className={isPdf ? 'mx-auto w-full max-w-md py-5' : 'mx-auto w-full max-w-md px-4 py-5'}
+          style={
+            controlsVisible
+              ? undefined
+              : { paddingTop: 'calc(env(safe-area-inset-top, 0px) + 52px)' }
+          }
+        >
           {isPdf ? (
             <div
               className={pdfZoom > 100 ? 'mx-auto w-max' : 'flex justify-center'}

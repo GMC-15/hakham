@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { LEVELS } from '../data/levels'
+import { useBodyScrollLock, useEscapeKey } from '../lib/modalHooks'
 import { GemBadge } from './GemBadge'
 
 interface QuickGuideModalProps {
@@ -21,33 +23,44 @@ const POINTS_ROWS: Array<[string, string]> = [
 export function QuickGuideModal({ open, onClose }: QuickGuideModalProps) {
   const [step, setStep] = useState(0)
   const touchStartX = useRef<number | null>(null)
+  useBodyScrollLock(open)
+  useEscapeKey(open, onClose)
   if (!open) return null
 
   const last = step === 3
   const goNext = () => (last ? onClose() : setStep((s) => Math.min(3, s + 1)))
   const goPrev = () => setStep((s) => Math.max(0, s - 1))
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[95] flex items-end justify-center bg-[#1A1513]/70 px-4 pb-6 backdrop-blur-[2px] sm:items-center"
+      className="fixed inset-0 z-[100] flex items-end justify-center bg-[#1A1513]/70 px-4 backdrop-blur-[2px] sm:items-center"
+      style={{
+        paddingTop: 'calc(env(safe-area-inset-top, 0px) + 12px)',
+        paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)',
+      }}
       role="dialog"
       aria-modal="true"
       aria-label="Guía rápida"
       onClick={onClose}
+      onTouchStart={(e) => e.stopPropagation()}
+      onTouchEnd={(e) => e.stopPropagation()}
     >
       <div
-        className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl"
+        className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
         onTouchStart={(e) => {
+          e.stopPropagation()
           touchStartX.current = e.touches[0]?.clientX ?? null
         }}
         onTouchEnd={(e) => {
+          e.stopPropagation()
           if (touchStartX.current === null) return
           const dx = (e.changedTouches[0]?.clientX ?? 0) - touchStartX.current
           touchStartX.current = null
           if (dx <= -40) goNext()
           else if (dx >= 40) goPrev()
         }}
+        onPointerDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
           <h2 className="font-serif text-lg font-semibold text-stone-900">Guía rápida</h2>
@@ -151,6 +164,7 @@ export function QuickGuideModal({ open, onClose }: QuickGuideModalProps) {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

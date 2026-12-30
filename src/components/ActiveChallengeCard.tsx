@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Check, ChevronDown, ChevronUp, Flag, Share2, Undo2, X } from 'lucide-react'
+import { useBodyScrollLock, useEscapeKey } from '../lib/modalHooks'
 import { hakhamDB } from '../db/hakhamDB'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import { CHALLENGES_2027, activeChallengeForDate } from '../data/challenges2027'
@@ -31,6 +33,9 @@ export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveC
     onOverlayOpen?.(showSheet)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showSheet])
+
+  useBodyScrollLock(showSheet)
+  useEscapeKey(showSheet, () => setShowSheet(false))
 
   if (progressRows === undefined) {
     return (
@@ -239,18 +244,28 @@ export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveC
           )}
         </div>
 
-        {showSheet && (
-          <div
-            className="fixed inset-0 z-[96] flex items-end justify-center bg-[#1A1513]/70 px-4 pb-6 backdrop-blur-[2px] sm:items-center"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Los 26 retos"
-            onClick={() => setShowSheet(false)}
-          >
+        {showSheet &&
+          createPortal(
             <div
-              className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
+              className="fixed inset-0 z-[100] flex items-end justify-center bg-[#1A1513]/70 px-4 backdrop-blur-[2px] sm:items-center"
+              style={{
+                paddingTop: 'calc(env(safe-area-inset-top, 0px) + 12px)',
+                paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)',
+              }}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Los 26 retos"
+              onClick={() => setShowSheet(false)}
+              onTouchStart={(e) => e.stopPropagation()}
+              onTouchEnd={(e) => e.stopPropagation()}
             >
+              <div
+                className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+                onTouchStart={(e) => e.stopPropagation()}
+                onTouchEnd={(e) => e.stopPropagation()}
+                onPointerDown={(e) => e.stopPropagation()}
+              >
               <div className="flex items-center justify-between">
                 <h3 className="font-serif text-lg font-semibold text-stone-900">
                   Ver los 26 retos
@@ -264,10 +279,11 @@ export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveC
                   <X className="h-5 w-5" />
                 </button>
               </div>
-              <div className="mt-2">{challengeList}</div>
-            </div>
-          </div>
-        )}
+                <div className="mt-2">{challengeList}</div>
+              </div>
+            </div>,
+            document.body,
+          )}
       </div>
     )
   }
