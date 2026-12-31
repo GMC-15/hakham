@@ -676,6 +676,23 @@ export function ReaderView({ bookId, onBack }: ReaderViewProps) {
             <div style={{ borderTop: `1px solid ${theme.border}` }}>
               <div className="mx-auto w-full max-w-md space-y-5 px-5 py-4">
                 <div>
+                  <div className="flex items-baseline justify-between">
+                    <label htmlFor="warm-dimmer" className="text-xs font-semibold tracking-widest uppercase opacity-60">Atenuador cálido</label>
+                    <span className="text-sm font-medium">{effective.warmDimmer}%</span>
+                  </div>
+                  <input
+                    id="warm-dimmer"
+                    type="range"
+                    min={0}
+                    max={60}
+                    step={1}
+                    value={effective.warmDimmer}
+                    onChange={(e) => void updateSettings({ warmDimmer: Number(e.target.value) })}
+                    className="mt-1 min-h-8 w-full accent-amber-600"
+                  />
+                </div>
+
+                <div>
                   <p className="text-xs font-semibold tracking-widest uppercase opacity-60">Tema</p>
                   <div className="mt-2 grid grid-cols-4 gap-2">
                     {(Object.keys(THEMES) as ReaderTheme[]).map((key) => (
@@ -756,22 +773,6 @@ export function ReaderView({ bookId, onBack }: ReaderViewProps) {
                   </>
                 )}
 
-                <div>
-                  <div className="flex items-baseline justify-between">
-                    <label htmlFor="warm-dimmer" className="text-xs font-semibold tracking-widest uppercase opacity-60">Atenuador cálido</label>
-                    <span className="text-sm font-medium">{effective.warmDimmer}%</span>
-                  </div>
-                  <input
-                    id="warm-dimmer"
-                    type="range"
-                    min={0}
-                    max={60}
-                    step={1}
-                    value={effective.warmDimmer}
-                    onChange={(e) => void updateSettings({ warmDimmer: Number(e.target.value) })}
-                    className="mt-1 min-h-8 w-full accent-amber-600"
-                  />
-                </div>
               </div>
             </div>
           )}
