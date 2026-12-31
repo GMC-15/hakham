@@ -541,7 +541,7 @@ export function BibleReaderView({
                   step={1}
                   value={effective.warmDimmer}
                   onChange={(e) => void updateSettings({ warmDimmer: Number(e.target.value) })}
-                  className="mt-1 min-h-8 w-full accent-amber-600"
+                  className="mt-1 min-h-7 w-full accent-amber-600"
                 />
               </div>
 
@@ -553,7 +553,7 @@ export function BibleReaderView({
                       key={key}
                       type="button"
                       onClick={() => void updateSettings({ theme: key })}
-                      className={`min-h-11 rounded-xl border text-sm font-semibold ${effective.theme === key ? 'ring-2 ring-amber-500' : ''}`}
+                      className={`min-h-10 rounded-xl border text-sm font-semibold ${effective.theme === key ? 'ring-2 ring-amber-500' : ''}`}
                       style={{
                         backgroundColor: THEMES[key].bg,
                         color: THEMES[key].color,
@@ -572,7 +572,7 @@ export function BibleReaderView({
                   <button
                     type="button"
                     onClick={() => void updateSettings({ fontFamily: 'serif' })}
-                    className={`min-h-11 rounded-xl border text-base ${effective.fontFamily === 'serif' ? 'ring-2 ring-amber-500' : ''}`}
+                    className={`min-h-10 rounded-xl border text-base ${effective.fontFamily === 'serif' ? 'ring-2 ring-amber-500' : ''}`}
                     style={{ borderColor: theme.border, fontFamily: 'Georgia, serif' }}
                   >
                     Serif
@@ -580,7 +580,7 @@ export function BibleReaderView({
                   <button
                     type="button"
                     onClick={() => void updateSettings({ fontFamily: 'sans' })}
-                    className={`min-h-11 rounded-xl border text-base ${effective.fontFamily === 'sans' ? 'ring-2 ring-amber-500' : ''}`}
+                    className={`min-h-10 rounded-xl border text-base ${effective.fontFamily === 'sans' ? 'ring-2 ring-amber-500' : ''}`}
                     style={{ borderColor: theme.border, fontFamily: 'system-ui, sans-serif' }}
                   >
                     Sans
@@ -601,7 +601,7 @@ export function BibleReaderView({
                   step={1}
                   value={effective.fontSize}
                   onChange={(e) => void updateSettings({ fontSize: Number(e.target.value) })}
-                  className="mt-1 min-h-8 w-full accent-amber-600"
+                  className="mt-1 min-h-7 w-full accent-amber-600"
                 />
               </div>
 
@@ -618,7 +618,7 @@ export function BibleReaderView({
                   step={0.1}
                   value={effective.lineHeight}
                   onChange={(e) => void updateSettings({ lineHeight: Number(e.target.value) })}
-                  className="mt-1 min-h-8 w-full accent-amber-600"
+                  className="mt-1 min-h-7 w-full accent-amber-600"
                 />
               </div>
 

@@ -694,7 +694,7 @@ export function ReaderView({ bookId, onBack }: ReaderViewProps) {
                     step={1}
                     value={effective.warmDimmer}
                     onChange={(e) => void updateSettings({ warmDimmer: Number(e.target.value) })}
-                    className="mt-1 min-h-8 w-full accent-amber-600"
+                    className="mt-1 min-h-7 w-full accent-amber-600"
                   />
                 </div>
 
@@ -727,7 +727,7 @@ export function ReaderView({ bookId, onBack }: ReaderViewProps) {
                         <button
                           type="button"
                           onClick={() => void updateSettings({ fontFamily: 'serif' })}
-                          className={`min-h-11 rounded-xl border text-base ${effective.fontFamily === 'serif' ? 'ring-2 ring-amber-500' : ''}`}
+                          className={`min-h-10 rounded-xl border text-base ${effective.fontFamily === 'serif' ? 'ring-2 ring-amber-500' : ''}`}
                           style={{ borderColor: theme.border, fontFamily: 'Georgia, serif' }}
                         >
                           Serif
@@ -735,7 +735,7 @@ export function ReaderView({ bookId, onBack }: ReaderViewProps) {
                         <button
                           type="button"
                           onClick={() => void updateSettings({ fontFamily: 'sans' })}
-                          className={`min-h-11 rounded-xl border text-base ${effective.fontFamily === 'sans' ? 'ring-2 ring-amber-500' : ''}`}
+                          className={`min-h-10 rounded-xl border text-base ${effective.fontFamily === 'sans' ? 'ring-2 ring-amber-500' : ''}`}
                           style={{ borderColor: theme.border, fontFamily: 'system-ui, sans-serif' }}
                         >
                           Sans
@@ -756,7 +756,7 @@ export function ReaderView({ bookId, onBack }: ReaderViewProps) {
                         step={1}
                         value={effective.fontSize}
                         onChange={(e) => void updateSettings({ fontSize: Number(e.target.value) })}
-                        className="mt-1 min-h-8 w-full accent-amber-600"
+                        className="mt-1 min-h-7 w-full accent-amber-600"
                       />
                     </div>
 
@@ -773,7 +773,7 @@ export function ReaderView({ bookId, onBack }: ReaderViewProps) {
                         step={0.1}
                         value={effective.lineHeight}
                         onChange={(e) => void updateSettings({ lineHeight: Number(e.target.value) })}
-                        className="mt-1 min-h-8 w-full accent-amber-600"
+                        className="mt-1 min-h-7 w-full accent-amber-600"
                       />
                     </div>
                   </>
@@ -905,7 +905,7 @@ export function ReaderView({ bookId, onBack }: ReaderViewProps) {
               value={currentPage}
               onChange={(e) => goToPage(Number(e.target.value))}
               aria-label="Ir a la página"
-              className="min-h-8 w-full accent-amber-600"
+              className="min-h-7 w-full accent-amber-600"
             />
             <div className="mt-1 flex items-center gap-2">
               <button
