@@ -183,7 +183,7 @@ export function BibleShareModal({ entry, onClose, initialTheme }: BibleShareModa
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `hakham-${entry.referenceLabel.replace(/\s+/g, '-')}-${format === 'story' ? 'historia' : 'cuadrada'}.png`
+    link.download = `hakham-${entry.referenceLabel.replace(/[\s:]+/g, '-')}-${format === 'story' ? 'historia' : 'cuadrada'}.png`
     document.body.appendChild(link)
     link.click()
     link.remove()

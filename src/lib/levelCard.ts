@@ -112,22 +112,32 @@ function drawGem(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: nu
 export async function loadLevelCardLogo(): Promise<HTMLImageElement | null> {
   const img = new Image()
   img.src = '/hakham-logo-transparent.png'
-  try {
-    const decoded = await Promise.race([
-      img
-        .decode()
-        .then(() => true)
-        .catch(() => false),
-      new Promise<boolean>((resolve) => window.setTimeout(() => resolve(false), 2500)),
-    ])
-    if (!decoded && img.naturalWidth === 0) {
-      await new Promise<void>((resolve) => {
-        img.onload = () => resolve()
-        img.onerror = () => resolve()
-      })
+  // 1) Esperar la carga real (onload/onerror o timeout): nunca colgarse si
+  //    la imagen ya estaba en caché cuando asignamos los handlers.
+  await new Promise<void>((resolve) => {
+    if (img.complete) {
+      resolve()
+      return
     }
+    const timer = window.setTimeout(resolve, 4000)
+    img.onload = () => {
+      window.clearTimeout(timer)
+      resolve()
+    }
+    img.onerror = () => {
+      window.clearTimeout(timer)
+      resolve()
+    }
+  })
+  if (img.naturalWidth === 0) return null
+  // 2) decode() con red de seguridad breve (tras cargar, resuelve al instante).
+  try {
+    await Promise.race([
+      img.decode().catch(() => undefined),
+      new Promise<void>((resolve) => window.setTimeout(resolve, 1500)),
+    ])
   } catch {
-    // Se intenta usar la imagen si terminó de cargar.
+    // Se usa la imagen ya cargada igualmente.
   }
   return img.naturalWidth > 0 ? img : null
 }
