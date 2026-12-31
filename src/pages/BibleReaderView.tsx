@@ -521,11 +521,11 @@ export function BibleReaderView({
 
         {showSettings && (
           <div
-            className="max-h-[82dvh] overflow-y-auto overscroll-contain"
+            className="max-h-[calc(100dvh-190px)] overflow-y-auto overscroll-contain"
             style={{ borderTop: `1px solid ${theme.border}` }}
           >
             <div
-              className="mx-auto w-full max-w-md space-y-5 px-5 pt-4"
+              className="mx-auto w-full max-w-md space-y-3 px-5 pt-3"
               style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)' }}
             >
               <div>
@@ -547,7 +547,7 @@ export function BibleReaderView({
 
               <div>
                 <p className="text-xs font-semibold tracking-widest uppercase opacity-60">Tema</p>
-                <div className="mt-2 grid grid-cols-4 gap-2">
+                <div className="mt-1.5 grid grid-cols-4 gap-2">
                   {(Object.keys(THEMES) as ReaderTheme[]).map((key) => (
                     <button
                       key={key}
@@ -568,7 +568,7 @@ export function BibleReaderView({
 
               <div>
                 <p className="text-xs font-semibold tracking-widest uppercase opacity-60">Fuente</p>
-                <div className="mt-2 grid grid-cols-2 gap-2">
+                <div className="mt-1.5 grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => void updateSettings({ fontFamily: 'serif' })}

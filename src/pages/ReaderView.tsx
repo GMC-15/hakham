@@ -673,8 +673,14 @@ export function ReaderView({ bookId, onBack }: ReaderViewProps) {
           )}
 
           {showSettings && (
-            <div style={{ borderTop: `1px solid ${theme.border}` }}>
-              <div className="mx-auto w-full max-w-md space-y-5 px-5 py-4">
+            <div
+              className="max-h-[calc(100dvh-170px)] overflow-y-auto overscroll-contain"
+              style={{ borderTop: `1px solid ${theme.border}` }}
+            >
+              <div
+                className="mx-auto w-full max-w-md space-y-3 px-5 pt-3"
+                style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)' }}
+              >
                 <div>
                   <div className="flex items-baseline justify-between">
                     <label htmlFor="warm-dimmer" className="text-xs font-semibold tracking-widest uppercase opacity-60">Atenuador cálido</label>
@@ -694,7 +700,7 @@ export function ReaderView({ bookId, onBack }: ReaderViewProps) {
 
                 <div>
                   <p className="text-xs font-semibold tracking-widest uppercase opacity-60">Tema</p>
-                  <div className="mt-2 grid grid-cols-4 gap-2">
+                  <div className="mt-1.5 grid grid-cols-4 gap-2">
                     {(Object.keys(THEMES) as ReaderTheme[]).map((key) => (
                       <button
                         key={key}
@@ -717,7 +723,7 @@ export function ReaderView({ bookId, onBack }: ReaderViewProps) {
                   <>
                     <div>
                       <p className="text-xs font-semibold tracking-widest uppercase opacity-60">Fuente</p>
-                      <div className="mt-2 grid grid-cols-2 gap-2">
+                      <div className="mt-1.5 grid grid-cols-2 gap-2">
                         <button
                           type="button"
                           onClick={() => void updateSettings({ fontFamily: 'serif' })}
