@@ -1,4 +1,5 @@
 import { loadLevelCardLogo } from './levelCard'
+import i18n from '../i18n'
 
 export type VerseCardBgKey = 'espresso' | 'crema' | 'negro' | 'sepia' | 'oro'
 export type VerseCardFormat = 'square' | 'story'
@@ -137,7 +138,7 @@ export function drawVerseCard(
 
   ctx.fillStyle = accent
   ctx.font = `700 38px Merriweather, Georgia, serif`
-  ctx.fillText('Seamos sabios', width / 2, height - 110)
+  ctx.fillText(i18n.t('share.motto'), width / 2, height - 110)
   return true
 }
 

@@ -1,5 +1,6 @@
 import type { BiblePlanDay, BookChapter, BookRecord } from '../db/hakhamDB'
 import { daysBetweenLocalISO, parseLocalISO, todayLocalISO } from './dates.ts'
+import { formatHeaderDate, formatShortDate } from '../i18n/format'
 
 /** Día del año (1-365/366) para la fecha dada. */
 export function dayOfYear(date: Date = new Date()): number {
@@ -284,14 +285,10 @@ export function clamp(value: number, min: number, max: number): number {
 }
 
 export function formatDateEs(date: Date = new Date()): string {
-  return date.toLocaleDateString('es-ES', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  })
+  return formatHeaderDate(date)
 }
 
 export function formatTargetDate(iso: string): string {
-  const date = new Date(`${iso}T12:00:00`)
-  return date.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })
+  const parsed = parseLocalISO(iso)
+  return parsed ? formatShortDate(parsed) : iso
 }

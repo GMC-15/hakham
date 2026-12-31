@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { createPortal } from 'react-dom'
 import { Check, Download, Link2, Share2, X } from 'lucide-react'
 import type { LevelDef } from '../data/levels'
@@ -10,6 +11,7 @@ import {
 } from '../lib/levelCard'
 import { copyTextWithFallback, useBodyScrollLock, useEscapeKey } from '../lib/modalHooks'
 import { GemBadge } from './GemBadge'
+import { LEVEL_NAME_KEYS } from '../data/levels'
 import { LevelCardOptionsPicker } from './LevelShareModal'
 
 interface LevelUpModalProps {
@@ -21,6 +23,7 @@ interface LevelUpModalProps {
 
 /** Celebración breve al subir de nivel, con tarjeta PNG compartible (portal). */
 export function LevelUpModal({ level, totalPoints, streak, onClose }: LevelUpModalProps) {
+  const { t } = useTranslation()
   const [bg, setBg] = useState<LevelCardBgKey>('espresso')
   const [format, setFormat] = useState<LevelCardFormat>('square')
   const [copied, setCopied] = useState(false)
@@ -69,7 +72,7 @@ export function LevelUpModal({ level, totalPoints, streak, onClose }: LevelUpMod
       }}
       role="dialog"
       aria-modal="true"
-      aria-label={`Nuevo nivel ${level.name}`}
+      aria-label={`${t('share.newLevel')} ${t(`levels.${LEVEL_NAME_KEYS[level.level - 1]}`)}`}
       onClick={onClose}
       onTouchStart={(e) => e.stopPropagation()}
       onTouchEnd={(e) => e.stopPropagation()}
@@ -104,12 +107,11 @@ export function LevelUpModal({ level, totalPoints, streak, onClose }: LevelUpMod
         </div>
 
         <p className="mt-4 text-xs font-bold tracking-[0.3em] text-[#E99313] uppercase">
-          Nuevo nivel
+          {t('share.newLevel')}
         </p>
-        <h2 className="mt-1 font-serif text-4xl font-semibold text-[#F9F6F0]">{level.name}</h2>
+        <h2 className="mt-1 font-serif text-4xl font-semibold text-[#F9F6F0]">{t(`levels.${LEVEL_NAME_KEYS[level.level - 1]}`)}</h2>
         <p className="mt-2 text-sm text-stone-300">
-          {totalPoints.toLocaleString('es-ES')} pts · Racha {streak}{' '}
-          {streak === 1 ? 'día' : 'días'}
+          {t('status.points', { count: totalPoints })} · {t('status.streakShort', { count: streak })}
         </p>
 
         <div className="mt-5 text-left">
@@ -129,14 +131,14 @@ export function LevelUpModal({ level, totalPoints, streak, onClose }: LevelUpMod
             className="flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[#E99313] px-4 text-base font-bold text-[#1A1513] active:opacity-85"
           >
             <Share2 className="h-5 w-5" />
-            Compartir
+            {t('common.share')}
           </button>
           <button
             type="button"
             onClick={onClose}
             className="min-h-[52px] flex-1 rounded-2xl border-2 border-stone-600 px-4 text-base font-semibold text-white active:bg-stone-800"
           >
-            Continuar
+            {t('common.continue')}
           </button>
         </div>
         <div className="mt-2 flex gap-2">
@@ -146,7 +148,7 @@ export function LevelUpModal({ level, totalPoints, streak, onClose }: LevelUpMod
             className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-stone-600 text-sm font-semibold text-stone-200 active:bg-stone-800"
           >
             <Download className="h-4 w-4" />
-            Descargar
+            {t('common.download')}
           </button>
           <button
             type="button"
@@ -154,7 +156,7 @@ export function LevelUpModal({ level, totalPoints, streak, onClose }: LevelUpMod
             className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-stone-600 text-sm font-semibold text-stone-200 active:bg-stone-800"
           >
             {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Link2 className="h-4 w-4" />}
-            {copied ? 'Copiado' : 'Copiar texto'}
+            {copied ? t('share.copied') : t('common.copyText')}
           </button>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ArrowRight, BookOpen, Check, Flame, Heart, Target } from 'lucide-react'
 import { hakhamDB, updateSettings, type BookRecord } from '../db/hakhamDB'
 import { useLiveQuery } from '../hooks/useLiveQuery'
@@ -13,7 +14,6 @@ import { parsePassages } from '../lib/passageParser'
 import { markDayManual } from '../lib/bibleAutoComplete'
 import { todayLocalISO } from '../lib/dates'
 import {
-  INACTIVITY_MESSAGE,
   shouldShowInactivityAlert,
   type ActivitySnapshot,
 } from '../lib/notify'
@@ -37,6 +37,7 @@ export function TodayView({
   onGoToMyBibles,
   startupActivity,
 }: TodayViewProps) {
+  const { t } = useTranslation()
   const plan = useLiveQuery(() => hakhamDB.biblePlan.orderBy('id').toArray(), [])
   const books = useLiveQuery(() => hakhamDB.books.orderBy('createdAt').toArray(), [])
   const settings = useLiveQuery(() => hakhamDB.settings.get(1), [])
@@ -171,7 +172,7 @@ export function TodayView({
   }
 
   if (!plan || !books) {
-    return <p className="px-1 py-10 text-center text-sm text-stone-500">Cargando tu día…</p>
+    return <p className="px-1 py-10 text-center text-sm text-stone-500">{t('common.loading')}</p>
   }
 
   const hasPending = plan.some((d) => !d.completed)
@@ -189,7 +190,7 @@ export function TodayView({
         <p className="text-xs font-semibold tracking-widest text-amber-700 uppercase capitalize">
           {formatDateEs()}
         </p>
-        <h1 className="mt-1 font-serif text-3xl font-semibold text-stone-900">Home</h1>
+        <h1 className="mt-1 font-serif text-3xl font-semibold text-stone-900">{t('home.title')}</h1>
       </div>
 
       <HomeCarousel onGuide={() => setShowGuide(true)} externalPaused={showGuide} />
@@ -198,7 +199,7 @@ export function TodayView({
         <section className="rounded-3xl border border-amber-200 bg-amber-50 p-5 shadow-sm">
           <p className="flex items-start gap-2.5 text-[15px] leading-relaxed font-medium text-amber-950">
             <Heart className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
-            {INACTIVITY_MESSAGE}
+            {t('home.inactivity')}
           </p>
           <div className="mt-4 flex gap-2">
             <button
@@ -207,14 +208,14 @@ export function TodayView({
               className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#1A1513] text-sm font-semibold text-white active:bg-stone-800"
             >
               <BookOpen className="h-5 w-5" />
-              Leer ahora
+              {t('home.readNow')}
             </button>
             <button
               type="button"
               onClick={dismissReminder}
               className="min-h-12 flex-1 rounded-2xl border-2 border-amber-200 bg-white/60 text-sm font-semibold text-amber-900 active:bg-amber-100"
             >
-              Más tarde
+              {t('home.later')}
             </button>
           </div>
         </section>
@@ -224,12 +225,12 @@ export function TodayView({
       <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-xs font-semibold tracking-widest text-stone-500 uppercase">
-            Lectura de hoy
+            {t('home.readingToday')}
           </h2>
           <span className="flex items-center gap-1.5">
             {todayLocalISO() < '2027-01-01' && (
               <span className="rounded-full bg-[#C59827]/15 px-2.5 py-1 text-[11px] font-bold text-[#8A6D1F]">
-                Inicia 1 ene
+                {t('home.startsJan1')}
               </span>
             )}
             {today && (
@@ -257,7 +258,7 @@ export function TodayView({
           className="mt-5 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-amber-500 text-base font-bold text-stone-900 transition-colors active:bg-amber-400"
         >
           <BookOpen className="h-6 w-6" />
-          Leer ahora
+          {t('home.readNow')}
         </button>
 
         <button
@@ -270,22 +271,22 @@ export function TodayView({
           }`}
         >
           <Check className="h-5 w-5" strokeWidth={2.5} />
-          {today?.completed ? 'Día completado · tocar para deshacer' : 'Marcar día como completado'}
+          {today?.completed ? t('home.markedComplete') : t('home.markComplete')}
         </button>
 
         {!showInactivityAlert && today && !today.completed && (
           <p className="mt-3 text-center text-xs text-stone-400 italic">
-            Estás a tiempo para mantener tu constancia hoy.
+            {t('home.onTrack')}
           </p>
         )}
 
         <div className="mt-5 flex items-center justify-between text-sm">
           <span className="flex items-center gap-1.5 font-medium text-stone-600">
             <Flame className="h-5 w-5 text-amber-600" />
-            Racha: <strong className="text-stone-900">{streak} {streak === 1 ? 'día' : 'días'}</strong>
+            <strong className="text-stone-900">{t('status.streak', { count: streak })}</strong>
           </span>
           <span className="text-stone-500">
-            {completedCount}/{totalDays} días
+            {completedCount}/{totalDays} {t('home.daysWord')}
           </span>
         </div>
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-stone-100">
@@ -306,12 +307,12 @@ export function TodayView({
       <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-xs font-semibold tracking-widest text-stone-500 uppercase">
-            Tu libro activo
+            {t('home.yourBook')}
           </h2>
           {activeBook && (
             <span className="flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
               <Target className="h-3.5 w-3.5" />
-              Meta diaria
+              {t('home.dailyGoal')}
             </span>
           )}
         </div>
@@ -325,7 +326,7 @@ export function TodayView({
 
             <div className="mt-4 flex items-end justify-between text-sm">
               <span className="text-stone-600">
-                Página {activeBook.currentUnit} de {activeBook.totalUnits}
+                {t('home.pageOf', { current: activeBook.currentUnit, total: activeBook.totalUnits })}
               </span>
               <span className="font-semibold text-stone-900">
                 {activeBook.totalUnits > 0
@@ -348,39 +349,33 @@ export function TodayView({
             </div>
 
             <p className="mt-4 rounded-2xl bg-[#faf6ee] px-4 py-3 text-sm leading-relaxed text-stone-700">
-              {goal.finished ? (
-                <>Libro terminado. ¡Buen trabajo! Elige otro libro en la pestaña Libros.</>
-              ) : goal.perDay !== null ? (
-                <>
-                  Lee hoy unas <strong className="text-stone-900">{goal.perDay} páginas</strong>{' '}
-                  para llegar a tu meta
-                  {activeBook.targetDate ? (
-                    <>
-                      {' '}
-                      del{' '}
-                      <strong className="text-stone-900">
-                        {formatTargetDate(activeBook.targetDate)}
-                      </strong>
-                    </>
-                  ) : null}
-                  . Te {goal.remaining === 1 ? 'queda' : 'quedan'}{' '}
-                  <strong className="text-stone-900">{goal.remaining}</strong>.
-                </>
-              ) : (
-                <>
-                  Te {goal.remaining === 1 ? 'queda' : 'quedan'}{' '}
-                  <strong className="text-stone-900">{goal.remaining} páginas</strong>. Sin fecha
-                  meta todavía: define una al importar el próximo libro para ver tu ritmo diario.
-                </>
-              )}
+              {goal.finished
+                ? t('home.finishedBook')
+                : goal.perDay !== null
+                  ? activeBook.targetDate
+                    ? t('home.goalWithDate', {
+                        perDay: goal.perDay,
+                        date: formatTargetDate(activeBook.targetDate),
+                        verb: t(goal.remaining === 1 ? 'home.remainingOne' : 'home.remainingMany'),
+                        remaining: goal.remaining,
+                      })
+                    : t('home.goalNoDate', {
+                        perDay: goal.perDay,
+                        verb: t(goal.remaining === 1 ? 'home.remainingOne' : 'home.remainingMany'),
+                        remaining: goal.remaining,
+                      })
+                  : t('home.noGoalDate', {
+                      verb: t(goal.remaining === 1 ? 'home.remainingOne' : 'home.remainingMany'),
+                      remaining: goal.remaining,
+                    })}
             </p>
 
             {todayLog && todayLog.creditedDays >= 1 && !goal.finished && (
               <p className="mt-3 flex items-center gap-1.5 text-sm font-semibold text-emerald-700">
                 <Check className="h-5 w-5" strokeWidth={2.5} />
-                Meta diaria completada hoy
+                {t('home.dailyGoalDoneToday')}
                 {todayLog.creditedDays >= 2 &&
-                  ` · +${todayLog.creditedDays - 1} día${todayLog.creditedDays - 1 === 1 ? '' : 's'} adelantado${todayLog.creditedDays - 1 === 1 ? '' : 's'}`}
+                  ` · ${t(todayLog.creditedDays - 1 === 1 ? 'home.advanced' : 'home.advancedPlural', { count: todayLog.creditedDays - 1 })}`}
               </p>
             )}
 
@@ -391,21 +386,20 @@ export function TodayView({
               className="mt-4 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-amber-100 text-base font-semibold text-stone-900 transition-colors enabled:active:bg-amber-200 disabled:opacity-50"
             >
               <BookOpen className="h-6 w-6" />
-              Continuar lectura
+              {t('home.continueReading')}
             </button>
           </>
         ) : (
           <>
             <p className="mt-3 text-sm leading-relaxed text-stone-600">
-              Aún no tienes libros personales. Ve a Libros para importar el primero y Hakham
-              calculará cuánto leer por día según tu fecha meta.
+              {t('home.noBooksYet')}
             </p>
             <button
               type="button"
               onClick={() => onNavigate('books')}
               className="mt-4 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#1A1513] text-base font-semibold text-white active:bg-stone-800"
             >
-              Ir a Libros
+              {t('home.goToBooks')}
               <ArrowRight className="h-6 w-6" />
             </button>
           </>

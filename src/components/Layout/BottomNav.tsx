@@ -1,13 +1,7 @@
 import { BookOpen, Home, Library, TrendingUp } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 
 export type TabId = 'today' | 'bible' | 'books' | 'progress'
-
-const TABS: Array<{ id: TabId; label: string; Icon: typeof BookOpen }> = [
-  { id: 'today', label: 'Home', Icon: Home },
-  { id: 'bible', label: 'Biblia', Icon: BookOpen },
-  { id: 'books', label: 'Libros', Icon: Library },
-  { id: 'progress', label: 'Progreso', Icon: TrendingUp },
-]
 
 interface BottomNavProps {
   active: TabId
@@ -16,13 +10,21 @@ interface BottomNavProps {
 
 /** Barra de navegación inferior fija, mobile-first, con área segura de iOS. */
 export function BottomNav({ active, onChange }: BottomNavProps) {
+  const { t } = useTranslation()
+  const tabs: Array<{ id: TabId; label: string; Icon: typeof BookOpen }> = [
+    { id: 'today', label: t('nav.home'), Icon: Home },
+    { id: 'bible', label: t('nav.bible'), Icon: BookOpen },
+    { id: 'books', label: t('nav.books'), Icon: Library },
+    { id: 'progress', label: t('nav.progress'), Icon: TrendingUp },
+  ]
+
   return (
     <nav
       className="pb-safe fixed inset-x-0 bottom-0 z-40 bg-[#1A1513]/95 shadow-[0_-1px_0_0_rgba(255,255,255,0.08)] backdrop-blur"
       aria-label="Navegación principal"
     >
       <div className="mx-auto flex w-full max-w-md">
-        {TABS.map(({ id, label, Icon }) => {
+        {tabs.map(({ id, label, Icon }) => {
           const isActive = active === id
           return (
             <button

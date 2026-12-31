@@ -1,11 +1,10 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { CheckCircle2, CloudOff, MessageSquareText, Send } from 'lucide-react'
 import { hakhamDB } from '../db/hakhamDB'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import {
   FEEDBACK_CATEGORIES,
-  FEEDBACK_OFFLINE_MESSAGE,
-  FEEDBACK_SENT_MESSAGE,
   collectFeedbackMeta,
   queueFeedback,
   syncFeedbackOutbox,
@@ -36,6 +35,7 @@ function clearForm(setters: {
 
 /** Formulario de comentarios/recomendaciones con cola offline (todos los usuarios). */
 export function FeedbackSection() {
+  const { t } = useTranslation()
   const [category, setCategory] = useState<(typeof FEEDBACK_CATEGORIES)[number]>(
     FEEDBACK_CATEGORIES[0],
   )
@@ -61,15 +61,15 @@ export function FeedbackSection() {
   const handleSubmit = async () => {
     setFormError(null)
     if (trimmedMessage.length < MESSAGE_MIN) {
-      setFormError('Escribe al menos 10 caracteres para poder enviarlo.')
+      setFormError(t('feedback.minError'))
       return
     }
     if (trimmedMessage.length > MESSAGE_MAX) {
-      setFormError('El mensaje supera los 1500 caracteres.')
+      setFormError(t('feedback.maxError'))
       return
     }
     if (!contactValid) {
-      setFormError('El contacto supera los 120 caracteres.')
+      setFormError(t('feedback.contactError'))
       return
     }
 
@@ -118,11 +118,10 @@ export function FeedbackSection() {
     <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
       <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-stone-900">
         <MessageSquareText className="h-5 w-5 text-[#E99313]" />
-        Comentarios y recomendaciones
+        {t('feedback.title')}
       </h2>
       <p className="mt-1 text-sm leading-relaxed text-stone-500">
-        Cuéntanos qué mejorar, qué falla o qué planes y Biblias te gustaría ver. Sin cuenta:
-        solo necesitamos el texto de tu comentario.
+        {t('feedback.subtitle')}
       </p>
 
       <div className="mt-4 space-y-4">
@@ -131,7 +130,7 @@ export function FeedbackSection() {
             htmlFor="feedback-category"
             className="text-xs font-semibold tracking-wide text-stone-500 uppercase"
           >
-            Categoría
+            {t('feedback.category')}
           </label>
           <select
             id="feedback-category"
@@ -141,9 +140,9 @@ export function FeedbackSection() {
             }
             className="mt-1.5 min-h-12 w-full rounded-xl border border-stone-200 bg-[#F9F6F0] px-3.5 text-base text-stone-900 focus:border-[#E99313] focus:ring-2 focus:ring-[#E99313]/30 focus:outline-none"
           >
-            {FEEDBACK_CATEGORIES.map((c) => (
+            {FEEDBACK_CATEGORIES.map((c, i) => (
               <option key={c} value={c}>
-                {c}
+                {t(`feedback.categories.${(['idea', 'error', 'plans', 'other'] as const)[i]}`)}
               </option>
             ))}
           </select>
@@ -155,7 +154,7 @@ export function FeedbackSection() {
               htmlFor="feedback-message"
               className="text-xs font-semibold tracking-wide text-stone-500 uppercase"
             >
-              Mensaje
+              {t('feedback.message')}
             </label>
             <span
               className={`text-xs tabular-nums ${
@@ -172,11 +171,11 @@ export function FeedbackSection() {
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             rows={5}
-            placeholder="Escribe tu comentario o recomendación…"
+            placeholder={t('feedback.messagePlaceholder')}
             className="mt-1.5 w-full resize-y rounded-xl border border-stone-200 bg-[#F9F6F0] px-3.5 py-3 text-base leading-relaxed text-stone-900 placeholder:text-stone-400 focus:border-[#E99313] focus:ring-2 focus:ring-[#E99313]/30 focus:outline-none"
           />
           <p className="mt-1 text-xs text-stone-400">
-            Entre {MESSAGE_MIN} y {MESSAGE_MAX} caracteres.
+            {t('feedback.charsNote', { min: MESSAGE_MIN, max: MESSAGE_MAX })}
           </p>
         </div>
 
@@ -185,7 +184,7 @@ export function FeedbackSection() {
             htmlFor="feedback-contact"
             className="text-xs font-semibold tracking-wide text-stone-500 uppercase"
           >
-            Contacto <span className="normal-case text-stone-400">(opcional)</span>
+            {t('feedback.contact')} <span className="normal-case text-stone-400">{t('feedback.optional')}</span>
           </label>
           <input
             id="feedback-contact"
@@ -194,7 +193,7 @@ export function FeedbackSection() {
             value={contact}
             onChange={(e) => setContact(e.target.value)}
             maxLength={CONTACT_MAX + 20}
-            placeholder="Un dato para responderte, si quieres"
+            placeholder={t('feedback.contactPlaceholder')}
             className="mt-1.5 min-h-12 w-full rounded-xl border border-stone-200 bg-[#F9F6F0] px-3.5 text-base text-stone-900 placeholder:text-stone-400 focus:border-[#E99313] focus:ring-2 focus:ring-[#E99313]/30 focus:outline-none"
           />
         </div>
@@ -208,11 +207,10 @@ export function FeedbackSection() {
           />
           <span>
             <span className="block text-base font-medium text-stone-800">
-              Incluir datos técnicos básicos
+              {t('feedback.metaTitle')}
             </span>
             <span className="mt-0.5 block text-xs leading-relaxed text-stone-400">
-              Solo datos anónimos de la app y el dispositivo (versión, plataforma, plan y
-              Biblia activa). Nunca tus libros, notas ni resaltados.
+              {t('feedback.metaDesc')}
             </span>
           </span>
         </label>
@@ -244,7 +242,7 @@ export function FeedbackSection() {
             className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm font-medium text-emerald-800"
           >
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
-            {FEEDBACK_SENT_MESSAGE}
+            {t('feedback.sent')}
           </p>
         )}
         {status?.kind === 'offline' && (
@@ -253,7 +251,7 @@ export function FeedbackSection() {
             className="flex items-start gap-2 rounded-xl border border-[#E99313]/40 bg-[#F9F6F0] px-3.5 py-3 text-sm text-stone-800"
           >
             <CloudOff className="mt-0.5 h-5 w-5 shrink-0 text-[#E99313]" />
-            {FEEDBACK_OFFLINE_MESSAGE}
+            {t('feedback.offline')}
           </p>
         )}
         {status?.kind === 'error' && (
@@ -269,15 +267,15 @@ export function FeedbackSection() {
           className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-[#1A1513] px-4 text-base font-semibold text-white active:bg-stone-800 disabled:opacity-40"
         >
           <Send className="h-5 w-5" />
-          {busy ? 'Enviando…' : 'Enviar comentario'}
+          {busy ? t('feedback.sending') : t('feedback.send')}
         </button>
 
         {pendingCount !== undefined && pendingCount > 0 && (
           <p className="flex items-center gap-1.5 text-xs text-stone-400">
             <CloudOff className="h-3.5 w-3.5 text-[#C59827]" />
             {pendingCount === 1
-              ? '1 comentario pendiente de envío'
-              : `${pendingCount} comentarios pendientes de envío`}
+              ? t('feedback.pendingOne')
+              : t('feedback.pendingMany', { count: pendingCount })}
           </p>
         )}
       </div>

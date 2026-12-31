@@ -1,13 +1,10 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { CheckCircle2, CloudOff, HeartHandshake, Send, Video } from 'lucide-react'
 import { hakhamDB } from '../db/hakhamDB'
+import { formatDateTime } from '../i18n/format'
 import { useLiveQuery } from '../hooks/useLiveQuery'
-import {
-  PRAYER_OFFLINE_MESSAGE,
-  PRAYER_SENT_MESSAGE,
-  queuePrayer,
-  syncPrayerOutbox,
-} from '../services/feedbackSync'
+import { queuePrayer, syncPrayerOutbox } from '../services/feedbackSync'
 import {
   MEETING_UPDATED_EVENT,
   computeMeetingWindow,
@@ -24,17 +21,12 @@ const NAME_MAX = 80
 function formatMeetingDate(iso: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleString('es-ES', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+  return formatDateTime(date)
 }
 
 /** Apartado de oración: pedidos públicos con cola offline + reunión mensual. */
 export function PrayerSection() {
+  const { t } = useTranslation()
   const [name, setName] = useState('')
   const [requestText, setRequestText] = useState('')
   const [honeypot, setHoneypot] = useState('')
@@ -83,15 +75,15 @@ export function PrayerSection() {
   const handleSubmit = async () => {
     setFormError(null)
     if (trimmedText.length < TEXT_MIN) {
-      setFormError('Escribe al menos 5 caracteres para poder enviarlo.')
+      setFormError(t('prayer.minError'))
       return
     }
     if (trimmedText.length > TEXT_MAX) {
-      setFormError('El pedido supera los 1500 caracteres.')
+      setFormError(t('prayer.maxError'))
       return
     }
     if (name.trim().length > NAME_MAX) {
-      setFormError('El nombre supera los 80 caracteres.')
+      setFormError(t('prayer.nameError'))
       return
     }
 
@@ -136,7 +128,7 @@ export function PrayerSection() {
     <section id="oracion" className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
       <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-stone-900">
         <HeartHandshake className="h-5 w-5 text-[#E99313]" />
-        Pedidos de oración
+        {t('prayer.title')}
       </h2>
 
       {meeting.showMeetingCard && meeting.startsAt && (
@@ -146,7 +138,7 @@ export function PrayerSection() {
         >
           <h3 className="flex items-center gap-2 font-serif text-base font-semibold text-stone-900">
             <Video className="h-5 w-5 text-[#C59827]" />
-            Reunión mensual
+            {t('meeting.title')}
           </h3>
           <p className="mt-1 text-sm text-stone-600">
             {formatMeetingDate(meeting.startsAt)}
@@ -159,7 +151,7 @@ export function PrayerSection() {
               className="mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-[#1A1513] px-4 text-base font-semibold text-white active:bg-stone-800"
             >
               <Video className="h-5 w-5 text-[#E99313]" />
-              Unirse por Google Meet
+              {t('meeting.join')}
             </a>
           )}
         </div>
@@ -171,7 +163,7 @@ export function PrayerSection() {
             htmlFor="prayer-name"
             className="text-xs font-semibold tracking-wide text-stone-500 uppercase"
           >
-            Nombre
+            {t('prayer.name')}
           </label>
           <input
             id="prayer-name"
@@ -190,7 +182,7 @@ export function PrayerSection() {
               htmlFor="prayer-text"
               className="text-xs font-semibold tracking-wide text-stone-500 uppercase"
             >
-              Pedido de oración
+              {t('prayer.request')}
             </label>
             <span
               className={`text-xs tabular-nums ${
@@ -240,7 +232,7 @@ export function PrayerSection() {
             className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm font-medium text-emerald-800"
           >
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
-            {PRAYER_SENT_MESSAGE}
+            {t('prayer.sent')}
           </p>
         )}
         {status === 'offline' && (
@@ -249,7 +241,7 @@ export function PrayerSection() {
             className="flex items-start gap-2 rounded-xl border border-[#E99313]/40 bg-[#F9F6F0] px-3.5 py-3 text-sm text-stone-800"
           >
             <CloudOff className="mt-0.5 h-5 w-5 shrink-0 text-[#E99313]" />
-            {PRAYER_OFFLINE_MESSAGE}
+            {t('prayer.offline')}
           </p>
         )}
 
@@ -260,15 +252,15 @@ export function PrayerSection() {
           className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-[#1A1513] px-4 text-base font-semibold text-white active:bg-stone-800 disabled:opacity-40"
         >
           <Send className="h-5 w-5" />
-          {busy ? 'Enviando…' : 'Enviar'}
+          {busy ? t('prayer.sending') : t('prayer.send')}
         </button>
 
         {pendingCount !== undefined && pendingCount > 0 && (
           <p className="flex items-center gap-1.5 text-xs text-stone-400">
             <CloudOff className="h-3.5 w-3.5 text-[#C59827]" />
             {pendingCount === 1
-              ? '1 pedido pendiente de envío'
-              : `${pendingCount} pedidos pendientes de envío`}
+              ? t('prayer.pendingOne')
+              : t('prayer.pendingMany', { count: pendingCount })}
         </p>
         )}
       </div>

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Bell, BellOff, Video, X } from 'lucide-react'
 import { hakhamDB, updateSettings } from '../../db/hakhamDB'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
 import { useRoleMode } from '../../utils/roleMode'
 import { enableReminders } from '../../lib/notify'
 import {
-  MEETING_REMINDER_MESSAGE,
   MEETING_UPDATED_EVENT,
   computeMeetingWindow,
   fetchMeeting,
@@ -14,6 +14,7 @@ import {
   type MeetingWindow,
 } from '../../services/prayerMeeting'
 import { ReadingAlarmSettings } from '../ReadingAlarmSettings'
+import { LanguageSwitcher } from '../LanguageSwitcher'
 
 interface HeaderProps {
   /** Navega a Home y enfoca la tarjeta de la reunión mensual. */
@@ -22,6 +23,7 @@ interface HeaderProps {
 
 /** Cabecera superior fija con respeto al área segura (notch) de iOS. */
 export function Header({ onGoHome }: HeaderProps) {
+  const { t } = useTranslation()
   const { isAdmin } = useRoleMode()
   const settings = useLiveQuery(() => hakhamDB.settings.get(1), [])
   const [open, setOpen] = useState(false)
@@ -87,17 +89,16 @@ export function Header({ onGoHome }: HeaderProps) {
 
         <div className="flex items-center gap-1.5">
           <span className="hidden text-[11px] font-medium tracking-widest text-stone-400 uppercase min-[400px]:block">
-            Lectura diaria
+            {t('header.dailyReading')}
           </span>
+          <LanguageSwitcher />
           <div className="relative">
             <button
               type="button"
               onClick={() => setOpen((v) => !v)}
               aria-expanded={open}
               aria-label={
-                enabled
-                  ? 'Recordatorios de lectura activados: abrir ajustes'
-                  : 'Activar recordatorios de lectura'
+                enabled ? t('header.remindersOnAria') : t('header.remindersOffAria')
               }
               className="relative flex h-11 w-11 items-center justify-center rounded-full text-stone-200 active:bg-stone-800"
             >
@@ -131,14 +132,14 @@ export function Header({ onGoHome }: HeaderProps) {
                   className="fixed top-[calc(env(safe-area-inset-top,0px)+4.25rem)] right-4 z-[80] max-h-[85dvh] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-3xl bg-white p-4 text-stone-900 shadow-2xl"
                   style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 20px)' }}
                   role="dialog"
-                  aria-label="Recordatorios de lectura"
+                  aria-label={t('header.remindersTitle')}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="font-serif text-base font-semibold">Recordatorios de lectura</h2>
+                    <h2 className="font-serif text-base font-semibold">{t('header.remindersTitle')}</h2>
                     <button
                       type="button"
                       onClick={() => setOpen(false)}
-                      aria-label="Cerrar recordatorios"
+                      aria-label={t('header.closeReminders')}
                       className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-stone-500 active:bg-stone-100"
                     >
                       <X className="h-5 w-5" />
@@ -148,7 +149,7 @@ export function Header({ onGoHome }: HeaderProps) {
                   {meeting.reminderActive && (
                     <div className="mt-2 rounded-2xl border border-[#E99313]/40 bg-[#F9F6F0] p-3">
                       <p className="text-sm leading-snug text-stone-800">
-                        {MEETING_REMINDER_MESSAGE}
+                        {t('meeting.reminder')}
                       </p>
                       {onGoHome && (
                         <button
@@ -159,7 +160,7 @@ export function Header({ onGoHome }: HeaderProps) {
                           }}
                           className="mt-2 flex min-h-11 w-full items-center justify-center rounded-xl border-2 border-[#1A1513] px-3 text-sm font-semibold text-stone-900 active:bg-white"
                         >
-                          Ver reunión mensual
+                          {t('meeting.viewMeeting')}
                         </button>
                       )}
                       {meeting.showMeetingCard && meeting.meetUrl && (
@@ -170,7 +171,7 @@ export function Header({ onGoHome }: HeaderProps) {
                           className="mt-2 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1A1513] px-3 text-sm font-semibold text-white active:bg-stone-800"
                         >
                           <Video className="h-4 w-4 text-[#E99313]" />
-                          Unirse por Google Meet
+                          {t('meeting.join')}
                         </a>
                       )}
                     </div>
@@ -186,7 +187,7 @@ export function Header({ onGoHome }: HeaderProps) {
                     onClick={() => void toggleReminders()}
                     className="mt-2 flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl px-1 text-left text-base font-medium disabled:opacity-50"
                   >
-                    Recordatorios de lectura
+                    {t('header.readingReminders')}
                     <span
                       className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${
                         enabled ? 'bg-amber-600' : 'bg-stone-300'

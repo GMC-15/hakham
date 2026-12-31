@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   Archive,
   Check,
@@ -31,34 +32,35 @@ interface ListResponse {
   totalCount: number
 }
 
-const FILTERS: Array<{ value: StatusFilter; label: string }> = [
-  { value: 'unread', label: 'Sin leer' },
-  { value: 'all', label: 'Todos' },
-  { value: 'read', label: 'Leídos' },
-  { value: 'archived', label: 'Archivados' },
+const FILTERS: Array<{ value: StatusFilter; labelKey: string }> = [
+  { value: 'unread', labelKey: 'admin.filterUnread' },
+  { value: 'all', labelKey: 'admin.filterAll' },
+  { value: 'read', labelKey: 'admin.filterRead' },
+  { value: 'archived', labelKey: 'admin.filterArchived' },
 ]
 
-const META_LABELS: Record<string, string> = {
-  appVersion: 'Versión de la app',
-  platform: 'Plataforma',
-  standalone: 'PWA instalada',
-  planId: 'Plan activo',
-  bibleVersion: 'Biblia activa',
+const META_LABEL_KEYS: Record<string, string> = {
+  appVersion: 'admin.metaApp',
+  platform: 'admin.metaPlatform',
+  standalone: 'admin.metaStandalone',
+  planId: 'admin.metaPlan',
+  bibleVersion: 'admin.metaBible',
 }
 
 function formatMetaValue(value: unknown): string {
-  if (typeof value === 'boolean') return value ? 'Sí' : 'No'
+  if (typeof value === 'boolean') return value ? 'admin.yes' : 'admin.no'
   return String(value)
 }
 
 /**
- * Bandeja de recomendaciones SOLO administrador (modo admin local).
+ * {t('admin.feedbackTitle')} SOLO administrador (modo admin local).
  * Paginación por cursor (20/página) + botón «Cargar más»; nunca carga
  * toda la tabla de una vez. Sin polling: actualización manual.
  * Si el servidor de comentarios no tiene sesión válida responde 401: se
  * muestra el error aquí SIN salir del modo administrador local.
  */
 export function AdminFeedbackInbox() {
+  const { t } = useTranslation()
   const [filter, setFilter] = useState<StatusFilter>('unread')
   const [items, setItems] = useState<AdminFeedbackItem[]>([])
   const [nextCursor, setNextCursor] = useState<string | null>(null)
@@ -93,7 +95,7 @@ export function AdminFeedbackInbox() {
         if (res.status === 401) {
           if (seq === requestSeq.current) {
             setError(
-              'La bandeja del servidor no está disponible ahora. Tus herramientas de administrador siguen activas.',
+              t('admin.serverNotice'),
             )
           }
           return
@@ -111,8 +113,8 @@ export function AdminFeedbackInbox() {
         if (seq === requestSeq.current) {
           setError(
             navigator.onLine
-              ? 'No se pudieron cargar los comentarios. Inténtalo de nuevo.'
-              : 'Sin conexión. No se pudieron cargar los comentarios.',
+              ? t('admin.loadFail')
+              : t('admin.loadFailOffline'),
           )
         }
       } finally {
@@ -122,7 +124,7 @@ export function AdminFeedbackInbox() {
         }
       }
     },
-    [filter, nextCursor],
+    [filter, nextCursor, t],
   )
 
   // Carga inicial y al cambiar de filtro (recarga desde la primera página).
@@ -153,7 +155,7 @@ export function AdminFeedbackInbox() {
         body: JSON.stringify({ id: item.id, status }),
       })
       if (res.status === 401) {
-        setError('No se pudo actualizar: la bandeja del servidor no está disponible ahora.')
+        setError(t('admin.updateServerFail'))
         return
       }
       if (!res.ok) throw new Error('http')
@@ -168,7 +170,7 @@ export function AdminFeedbackInbox() {
         return prev.map((i) => (i.id === item.id ? { ...i, status } : i))
       })
     } catch {
-      setError('No se pudo actualizar el comentario. Inténtalo de nuevo.')
+      setError(t('admin.updateFail'))
     } finally {
       setBusyId(null)
     }
@@ -185,7 +187,7 @@ export function AdminFeedbackInbox() {
         body: JSON.stringify({ id: item.id }),
       })
       if (res.status === 401) {
-        setError('No se pudo eliminar: la bandeja del servidor no está disponible ahora.')
+        setError(t('admin.deleteServerFail'))
         return
       }
       if (!res.ok) throw new Error('http')
@@ -194,7 +196,7 @@ export function AdminFeedbackInbox() {
       setItems((prev) => prev.filter((i) => i.id !== item.id))
       setConfirmDeleteId(null)
     } catch {
-      setError('No se pudo eliminar el comentario. Inténtalo de nuevo.')
+      setError(t('admin.deleteFail'))
     } finally {
       setBusyId(null)
     }
@@ -212,7 +214,7 @@ export function AdminFeedbackInbox() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-stone-900">
           <Inbox className="h-5 w-5 text-[#E99313]" />
-          Bandeja de recomendaciones
+          {t('admin.feedbackTitle')}
         </h2>
         <button
           type="button"
@@ -221,17 +223,17 @@ export function AdminFeedbackInbox() {
           className="flex min-h-11 items-center gap-1.5 rounded-xl border border-stone-200 px-3 text-sm font-semibold text-stone-700 active:bg-stone-100 disabled:opacity-40"
         >
           <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          Actualizar
+          {t('common.refresh')}
         </button>
       </div>
       <p className="mt-1 text-sm text-stone-500">
         {unreadCount === 1
-          ? '1 comentario sin leer'
-          : `${unreadCount} comentarios sin leer`}
-        {totalCount > 0 && ` · ${totalCount} en total`}
+          ? t('admin.unreadOne')
+          : t('admin.unreadMany', { count: unreadCount })}
+        {totalCount > 0 && ` ${t('admin.totalSuffix', { count: totalCount })}`}
       </p>
 
-      <div className="mt-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Filtrar comentarios">
+      <div className="mt-3 flex flex-wrap gap-1.5" role="tablist" aria-label={t('admin.filtersAria')}>
         {FILTERS.map((f) => (
           <button
             key={f.value}
@@ -245,7 +247,7 @@ export function AdminFeedbackInbox() {
                 : 'border border-stone-200 text-stone-600 active:bg-stone-100'
             }`}
           >
-            {f.label}
+            {t(f.labelKey)}
             {f.value === 'unread' && unreadCount > 0 && (
               <span className="ml-1.5 rounded-full bg-[#E99313] px-1.5 py-0.5 text-[10px] font-bold text-[#1A1513]">
                 {unreadCount}
@@ -266,18 +268,18 @@ export function AdminFeedbackInbox() {
             onClick={() => void load('reset')}
             className="shrink-0 rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-semibold active:bg-red-100"
           >
-            Reintentar
+            {t('common.retry')}
           </button>
         </div>
       )}
 
       {loading ? (
-        <p className="py-8 text-center text-sm text-stone-500">Cargando comentarios…</p>
+        <p className="py-8 text-center text-sm text-stone-500">{t('admin.loadingList')}</p>
       ) : items.length === 0 && !error ? (
         <p className="py-8 text-center text-sm text-stone-500">
           {filter === 'unread'
-            ? 'No tienes comentarios sin leer.'
-            : 'No hay comentarios en esta categoría.'}
+            ? t('admin.emptyUnread')
+            : t('admin.emptyCategory')}
         </p>
       ) : (
         <ul className="mt-3 space-y-3">
@@ -304,12 +306,12 @@ export function AdminFeedbackInbox() {
                   </span>
                   {item.status === 'unread' && (
                     <span className="rounded-full bg-[#E99313] px-2 py-0.5 text-[10px] font-bold tracking-wide text-[#1A1513]">
-                      Sin leer
+                      {t('admin.filterUnread')}
                     </span>
                   )}
                   {item.status === 'archived' && (
                     <span className="rounded-full bg-stone-200 px-2 py-0.5 text-[10px] font-bold tracking-wide text-stone-600">
-                      Archivado
+                      {t('admin.filterArchived')}
                     </span>
                   )}
                   <span className="ml-auto text-[11px] text-stone-400">
@@ -335,11 +337,11 @@ export function AdminFeedbackInbox() {
                   >
                     {isExpanded ? (
                       <>
-                        Ver menos <ChevronUp className="h-3.5 w-3.5" />
+                        {t('admin.viewLess')} <ChevronUp className="h-3.5 w-3.5" />
                       </>
                     ) : (
                       <>
-                        Ver más <ChevronDown className="h-3.5 w-3.5" />
+                        {t('admin.viewMore')} <ChevronDown className="h-3.5 w-3.5" />
                       </>
                     )}
                   </button>
@@ -347,7 +349,7 @@ export function AdminFeedbackInbox() {
 
                 {item.contact && (
                   <p className="mt-2 text-xs break-all text-stone-500">
-                    <span className="font-semibold text-stone-600">Contacto:</span>{' '}
+                    <span className="font-semibold text-stone-600">{t('admin.contactLabel')}</span>{' '}
                     {item.contact}
                   </p>
                 )}
@@ -360,7 +362,7 @@ export function AdminFeedbackInbox() {
                       className="flex items-center gap-1 text-xs font-semibold text-stone-500 active:text-stone-800"
                       aria-expanded={isMetaOpen}
                     >
-                      Datos técnicos
+                      {t('admin.techData')}
                       {isMetaOpen ? (
                         <ChevronUp className="h-3.5 w-3.5" />
                       ) : (
@@ -372,9 +374,9 @@ export function AdminFeedbackInbox() {
                         {metaEntries.map(([key, value]) => (
                           <div key={key} className="flex gap-2">
                             <dt className="shrink-0 font-semibold">
-                              {META_LABELS[key] ?? key}:
+                              {META_LABEL_KEYS[key] ? t(META_LABEL_KEYS[key]) : key}:
                             </dt>
-                            <dd className="break-all">{formatMetaValue(value)}</dd>
+                            <dd className="break-all">{t(formatMetaValue(value))}</dd>
                           </div>
                         ))}
                       </dl>
@@ -385,7 +387,7 @@ export function AdminFeedbackInbox() {
                 {isConfirmingDelete ? (
                   <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-red-50 px-3 py-2.5">
                     <span className="text-xs font-medium text-red-700">
-                      ¿Eliminar definitivamente este comentario?
+                      {t('admin.deleteConfirm')}
                     </span>
                     <button
                       type="button"
@@ -393,7 +395,7 @@ export function AdminFeedbackInbox() {
                       onClick={() => void deleteItem(item)}
                       className="min-h-10 rounded-lg bg-red-600 px-3 text-xs font-bold text-white active:bg-red-700 disabled:opacity-50"
                     >
-                      Sí, eliminar
+                      {t('admin.deleteYes')}
                     </button>
                     <button
                       type="button"
@@ -401,7 +403,7 @@ export function AdminFeedbackInbox() {
                       onClick={() => setConfirmDeleteId(null)}
                       className="min-h-10 rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 active:bg-red-100"
                     >
-                      Cancelar
+                      {t('common.cancel')}
                     </button>
                   </div>
                 ) : (
@@ -413,7 +415,7 @@ export function AdminFeedbackInbox() {
                         onClick={() => void patchStatus(item, 'read')}
                         className="flex min-h-10 items-center gap-1.5 rounded-lg border border-stone-200 px-2.5 text-xs font-semibold text-stone-700 active:bg-stone-100 disabled:opacity-40"
                       >
-                        <Check className="h-3.5 w-3.5" /> Marcar leído
+                        <Check className="h-3.5 w-3.5" /> {t('admin.markRead')}
                       </button>
                     ) : (
                       <button
@@ -422,7 +424,7 @@ export function AdminFeedbackInbox() {
                         onClick={() => void patchStatus(item, 'unread')}
                         className="flex min-h-10 items-center gap-1.5 rounded-lg border border-stone-200 px-2.5 text-xs font-semibold text-stone-700 active:bg-stone-100 disabled:opacity-40"
                       >
-                        <MailOpen className="h-3.5 w-3.5" /> Marcar no leído
+                        <MailOpen className="h-3.5 w-3.5" /> {t('admin.markUnread')}
                       </button>
                     )}
                     {item.status !== 'archived' && (
@@ -432,7 +434,7 @@ export function AdminFeedbackInbox() {
                         onClick={() => void patchStatus(item, 'archived')}
                         className="flex min-h-10 items-center gap-1.5 rounded-lg border border-stone-200 px-2.5 text-xs font-semibold text-stone-700 active:bg-stone-100 disabled:opacity-40"
                       >
-                        <Archive className="h-3.5 w-3.5" /> Archivar
+                        <Archive className="h-3.5 w-3.5" /> {t('admin.archive')}
                       </button>
                     )}
                     <button
@@ -441,7 +443,7 @@ export function AdminFeedbackInbox() {
                       onClick={() => setConfirmDeleteId(item.id)}
                       className="flex min-h-10 items-center gap-1.5 rounded-lg border border-red-200 px-2.5 text-xs font-semibold text-red-600 active:bg-red-50 disabled:opacity-40"
                     >
-                      <Trash2 className="h-3.5 w-3.5" /> Eliminar
+                      <Trash2 className="h-3.5 w-3.5" /> {t('admin.delete')}
                     </button>
                   </div>
                 )}
@@ -458,14 +460,14 @@ export function AdminFeedbackInbox() {
           onClick={() => void load('more')}
           className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border-2 border-stone-200 text-sm font-semibold text-stone-800 active:bg-stone-100 disabled:opacity-40"
         >
-          {loadingMore ? 'Cargando más…' : 'Cargar más'}
+          {loadingMore ? t('common.loading') : t('common.loadMore')}
           {!loadingMore && <ChevronDown className="h-4 w-4" />}
         </button>
       )}
 
       {!loading && items.length > 0 && (
         <p className="mt-2 text-center text-[11px] text-stone-400">
-          Mostrando {items.length} de {totalCount}
+          {t('admin.showingCount', { shown: items.length, total: totalCount })}
         </p>
       )}
     </section>

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { formatDateTime } from '../i18n/format'
 import {
   Archive,
   Check,
@@ -30,19 +32,18 @@ interface ListResponse {
   totalCount: number
 }
 
-const FILTERS: Array<{ value: StatusFilter; label: string }> = [
-  { value: 'pending', label: 'Por orar' },
-  { value: 'prayed', label: 'Orado' },
-  { value: 'answered', label: 'Respondido' },
-  { value: 'archived', label: 'Archivado' },
-  { value: 'all', label: 'Todos' },
+const FILTERS: Array<{ value: StatusFilter; labelKey: string }> = [
+  { value: 'pending', labelKey: 'admin.filterPrayPending' },
+  { value: 'prayed', labelKey: 'admin.filterPrayPrayed' },
+  { value: 'answered', labelKey: 'admin.filterPrayAnswered' },
+  { value: 'archived', labelKey: 'admin.filterPrayArchived' },
+  { value: 'all', labelKey: 'admin.filterAll' },
 ]
 
-const SERVER_NOTICE =
-  'Esta sección requiere conexión y verificación en línea. Tus herramientas locales siguen activas.'
 
 /** Bandeja de pedidos de oración (solo administrador, paginada por cursor). */
 export function AdminPrayerInbox() {
+  const { t } = useTranslation()
   const [filter, setFilter] = useState<StatusFilter>('pending')
   const [items, setItems] = useState<AdminPrayerItem[]>([])
   const [nextCursor, setNextCursor] = useState<string | null>(null)
@@ -71,7 +72,7 @@ export function AdminPrayerInbox() {
           headers: { Accept: 'application/json' },
         })
         if (res.status === 401) {
-          if (seq === requestSeq.current) setError(SERVER_NOTICE)
+          if (seq === requestSeq.current) setError(t('admin.serverNotice'))
           return
         }
         if (!res.ok) throw new Error('http')
@@ -85,8 +86,8 @@ export function AdminPrayerInbox() {
         if (seq === requestSeq.current) {
           setError(
             navigator.onLine
-              ? 'No se pudieron cargar los pedidos. Inténtalo de nuevo.'
-              : SERVER_NOTICE,
+              ? t('admin.prayLoadFail')
+              : t('admin.serverNotice'),
           )
         }
       } finally {
@@ -96,7 +97,7 @@ export function AdminPrayerInbox() {
         }
       }
     },
-    [filter, nextCursor],
+    [filter, nextCursor, t],
   )
 
   useEffect(() => {
@@ -119,7 +120,7 @@ export function AdminPrayerInbox() {
         body: JSON.stringify({ id: item.id, status }),
       })
       if (res.status === 401) {
-        setError(SERVER_NOTICE)
+        setError(t('admin.serverNotice'))
         return
       }
       if (!res.ok) throw new Error('http')
@@ -134,7 +135,7 @@ export function AdminPrayerInbox() {
         return prev.map((i) => (i.id === item.id ? { ...i, status } : i))
       })
     } catch {
-      setError('No se pudo actualizar el pedido. Inténtalo de nuevo.')
+      setError(t('admin.prayUpdateFail'))
     } finally {
       setBusyId(null)
     }
@@ -151,7 +152,7 @@ export function AdminPrayerInbox() {
         body: JSON.stringify({ id: item.id }),
       })
       if (res.status === 401) {
-        setError(SERVER_NOTICE)
+        setError(t('admin.serverNotice'))
         return
       }
       if (!res.ok) throw new Error('http')
@@ -160,7 +161,7 @@ export function AdminPrayerInbox() {
       setItems((prev) => prev.filter((i) => i.id !== item.id))
       setConfirmDeleteId(null)
     } catch {
-      setError('No se pudo eliminar el pedido. Inténtalo de nuevo.')
+      setError(t('admin.prayDeleteFail'))
     } finally {
       setBusyId(null)
     }
@@ -179,7 +180,7 @@ export function AdminPrayerInbox() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-stone-900">
           <HeartHandshake className="h-5 w-5 text-[#E99313]" />
-          Pedidos de oración
+          {t('prayer.title')}
         </h2>
         <button
           type="button"
@@ -188,12 +189,14 @@ export function AdminPrayerInbox() {
           className="flex min-h-11 items-center gap-1.5 rounded-xl border border-stone-200 px-3 text-sm font-semibold text-stone-700 active:bg-stone-100 disabled:opacity-40"
         >
           <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          Actualizar
+          {t('common.refresh')}
         </button>
       </div>
       <p className="mt-1 text-sm text-stone-500">
-        {pendingCount === 1 ? '1 por orar' : `${pendingCount} por orar`}
-        {totalCount > 0 && ` · ${totalCount} en total`}
+        {pendingCount === 1
+          ? t('admin.prayPendingOne')
+          : t('admin.prayPendingMany', { count: pendingCount })}
+        {totalCount > 0 && ` ${t('admin.totalSuffix', { count: totalCount })}`}
       </p>
 
       <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Filtrar pedidos">
@@ -209,7 +212,7 @@ export function AdminPrayerInbox() {
                 : 'border border-stone-200 text-stone-600 active:bg-stone-100'
             }`}
           >
-            {f.label}
+            {t(f.labelKey)}
             {f.value === 'pending' && pendingCount > 0 && (
               <span className="ml-1.5 rounded-full bg-[#E99313] px-1.5 py-0.5 text-[10px] font-bold text-[#1A1513]">
                 {pendingCount}
@@ -230,16 +233,16 @@ export function AdminPrayerInbox() {
             onClick={() => void load('reset')}
             className="shrink-0 rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-semibold active:bg-red-100"
           >
-            Reintentar
+            {t('common.retry')}
           </button>
         </div>
       )}
 
       {loading ? (
-        <p className="py-8 text-center text-sm text-stone-500">Cargando pedidos…</p>
+        <p className="py-8 text-center text-sm text-stone-500">{t('admin.prayLoading')}</p>
       ) : items.length === 0 && !error ? (
         <p className="py-8 text-center text-sm text-stone-500">
-          {filter === 'pending' ? 'No hay pedidos por orar.' : 'No hay pedidos en esta categoría.'}
+          {filter === 'pending' ? t('admin.prayEmptyPending') : t('admin.prayEmptyCategory')}
         </p>
       ) : (
         <ul className="mt-3 space-y-3">
@@ -258,21 +261,21 @@ export function AdminPrayerInbox() {
               >
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-sm font-semibold text-stone-900">
-                    {item.name ?? 'Anónimo'}
+                    {item.name ?? t('admin.anonymous')}
                   </span>
                   {item.status === 'pending' && (
                     <span className="rounded-full bg-[#E99313] px-2 py-0.5 text-[10px] font-bold tracking-wide text-[#1A1513]">
-                      Por orar
+                      {t('admin.filterPrayPending')}
                     </span>
                   )}
                   {item.status === 'answered' && (
                     <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold tracking-wide text-emerald-800">
-                      Respondido
+                      {t('admin.answered')}
                     </span>
                   )}
                   {item.status === 'archived' && (
                     <span className="rounded-full bg-stone-200 px-2 py-0.5 text-[10px] font-bold tracking-wide text-stone-600">
-                      Archivado
+                      {t('admin.archived')}
                     </span>
                   )}
                   <span className="ml-auto text-[11px] text-stone-400">
@@ -298,11 +301,11 @@ export function AdminPrayerInbox() {
                   >
                     {isExpanded ? (
                       <>
-                        Ver menos <ChevronUp className="h-3.5 w-3.5" />
+                        {t('admin.viewLess')} <ChevronUp className="h-3.5 w-3.5" />
                       </>
                     ) : (
                       <>
-                        Ver más <ChevronDown className="h-3.5 w-3.5" />
+                        {t('admin.viewMore')} <ChevronDown className="h-3.5 w-3.5" />
                       </>
                     )}
                   </button>
@@ -311,7 +314,7 @@ export function AdminPrayerInbox() {
                 {isConfirmingDelete ? (
                   <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-red-50 px-3 py-2.5">
                     <span className="text-xs font-medium text-red-700">
-                      ¿Eliminar definitivamente este pedido?
+                      {t('admin.deletePrayerConfirm')}
                     </span>
                     <button
                       type="button"
@@ -319,7 +322,7 @@ export function AdminPrayerInbox() {
                       onClick={() => void deleteItem(item)}
                       className="min-h-10 rounded-lg bg-red-600 px-3 text-xs font-bold text-white active:bg-red-700 disabled:opacity-50"
                     >
-                      Sí, eliminar
+                      {t('admin.deleteYes')}
                     </button>
                     <button
                       type="button"
@@ -327,7 +330,7 @@ export function AdminPrayerInbox() {
                       onClick={() => setConfirmDeleteId(null)}
                       className="min-h-10 rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 active:bg-red-100"
                     >
-                      Cancelar
+                      {t('common.cancel')}
                     </button>
                   </div>
                 ) : (
@@ -339,7 +342,7 @@ export function AdminPrayerInbox() {
                         onClick={() => void patchStatus(item, 'prayed')}
                         className="flex min-h-10 items-center gap-1.5 rounded-lg border border-stone-200 px-2.5 text-xs font-semibold text-stone-700 active:bg-stone-100 disabled:opacity-40"
                       >
-                        <Check className="h-3.5 w-3.5" /> Orado
+                        <Check className="h-3.5 w-3.5" /> {t('admin.prayed')}
                       </button>
                     )}
                     {item.status !== 'answered' && (
@@ -349,7 +352,7 @@ export function AdminPrayerInbox() {
                         onClick={() => void patchStatus(item, 'answered')}
                         className="flex min-h-10 items-center gap-1.5 rounded-lg border border-emerald-200 px-2.5 text-xs font-semibold text-emerald-700 active:bg-emerald-50 disabled:opacity-40"
                       >
-                        <Check className="h-3.5 w-3.5" /> Respondido
+                        <Check className="h-3.5 w-3.5" /> {t('admin.answered')}
                       </button>
                     )}
                     {item.status !== 'archived' && (
@@ -359,7 +362,7 @@ export function AdminPrayerInbox() {
                         onClick={() => void patchStatus(item, 'archived')}
                         className="flex min-h-10 items-center gap-1.5 rounded-lg border border-stone-200 px-2.5 text-xs font-semibold text-stone-700 active:bg-stone-100 disabled:opacity-40"
                       >
-                        <Archive className="h-3.5 w-3.5" /> Archivado
+                        <Archive className="h-3.5 w-3.5" /> {t('admin.archived')}
                       </button>
                     )}
                     {item.status === 'prayed' && (
@@ -369,7 +372,7 @@ export function AdminPrayerInbox() {
                         onClick={() => void patchStatus(item, 'pending')}
                         className="flex min-h-10 items-center gap-1.5 rounded-lg border border-stone-200 px-2.5 text-xs font-semibold text-stone-700 active:bg-stone-100 disabled:opacity-40"
                       >
-                        Por orar
+                        {t('admin.backToPray')}
                       </button>
                     )}
                     <button
@@ -378,7 +381,7 @@ export function AdminPrayerInbox() {
                       onClick={() => setConfirmDeleteId(item.id)}
                       className="flex min-h-10 items-center gap-1.5 rounded-lg border border-red-200 px-2.5 text-xs font-semibold text-red-600 active:bg-red-50 disabled:opacity-40"
                     >
-                      <Trash2 className="h-3.5 w-3.5" /> Eliminar
+                      <Trash2 className="h-3.5 w-3.5" /> {t('admin.delete')}
                     </button>
                   </div>
                 )}
@@ -395,7 +398,7 @@ export function AdminPrayerInbox() {
           onClick={() => void load('more')}
           className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border-2 border-stone-200 text-sm font-semibold text-stone-800 active:bg-stone-100 disabled:opacity-40"
         >
-          {loadingMore ? 'Cargando más…' : 'Cargar más'}
+          {loadingMore ? t('common.loading') : t('common.loadMore')}
           {!loadingMore && <ChevronDown className="h-4 w-4" />}
         </button>
       )}
@@ -422,6 +425,7 @@ function isValidMeetUrl(value: string): boolean {
 
 /** Editor de la reunión mensual (solo administrador). */
 export function AdminMeetingEditor() {
+  const { t } = useTranslation()
   const [enabled, setEnabled] = useState(false)
   const [meetUrl, setMeetUrl] = useState('')
   const [startsLocal, setStartsLocal] = useState('')
@@ -440,7 +444,7 @@ export function AdminMeetingEditor() {
           headers: { Accept: 'application/json' },
         })
         if (res.status === 401) {
-          if (!cancelled) setError(SERVER_NOTICE)
+          if (!cancelled) setError(t('admin.serverNotice'))
           return
         }
         if (!res.ok) throw new Error('http')
@@ -457,8 +461,8 @@ export function AdminMeetingEditor() {
         if (!cancelled) {
           setError(
             navigator.onLine
-              ? 'No se pudo cargar la reunión. Inténtalo de nuevo.'
-              : SERVER_NOTICE,
+              ? t('admin.meetingLoadFail')
+              : t('admin.serverNotice'),
           )
         }
       } finally {
@@ -468,19 +472,14 @@ export function AdminMeetingEditor() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [t])
 
   const reminderPreview = (() => {
     if (!startsLocal) return null
     const starts = new Date(startsLocal)
     if (Number.isNaN(starts.getTime())) return null
     const reminder = new Date(starts.getTime() - 48 * 60 * 60 * 1000)
-    return `El recordatorio se activará el ${reminder.toLocaleString('es-ES', {
-      day: 'numeric',
-      month: 'long',
-      hour: '2-digit',
-      minute: '2-digit',
-    })}.`
+    return t('admin.reminderPreview', { date: formatDateTime(reminder) })
   })()
 
   const handleSave = async () => {
@@ -488,11 +487,11 @@ export function AdminMeetingEditor() {
     setSavedAt(null)
     if (enabled) {
       if (!isValidMeetUrl(meetUrl)) {
-        setError('Escribe un enlace HTTPS válido de Google Meet.')
+        setError(t('admin.invalidLink'))
         return
       }
       if (!startsLocal || Number.isNaN(new Date(startsLocal).getTime())) {
-        setError('Escribe una fecha y hora válidas.')
+        setError(t('admin.invalidDate'))
         return
       }
     }
@@ -507,20 +506,20 @@ export function AdminMeetingEditor() {
         body: JSON.stringify({ enabled, meetUrl: meetUrl.trim() || null, startsAt: startsAtIso }),
       })
       if (res.status === 401) {
-        setError(SERVER_NOTICE)
+        setError(t('admin.serverNotice'))
         return
       }
       if (!res.ok) {
         const data = (await res.json().catch(() => null)) as { error?: unknown } | null
         throw new Error(typeof data?.error === 'string' ? data.error : 'http')
       }
-      setSavedAt('Reunión guardada.')
+      setSavedAt(t('admin.savedMeeting'))
       void fetchMeeting()
     } catch (err) {
       setError(
         err instanceof Error && err.message !== 'http'
           ? err.message
-          : 'No se pudo guardar la reunión. Inténtalo de nuevo.',
+          : t('admin.meetingSaveFail'),
       )
     } finally {
       setBusy(false)
@@ -531,15 +530,15 @@ export function AdminMeetingEditor() {
     <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
       <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-stone-900">
         <Video className="h-5 w-5 text-[#E99313]" />
-        Reunión mensual
+        {t('meeting.title')}
       </h2>
 
       {loading ? (
-        <p className="py-8 text-center text-sm text-stone-500">Cargando reunión…</p>
+        <p className="py-8 text-center text-sm text-stone-500">{t('admin.loadingMeeting')}</p>
       ) : (
         <div className="mt-4 space-y-4">
           <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
-            <span className="text-base font-medium text-stone-800">Activa</span>
+            <span className="text-base font-medium text-stone-800">{t('admin.editorActive')}</span>
             <input
               type="checkbox"
               role="switch"
@@ -554,7 +553,7 @@ export function AdminMeetingEditor() {
               htmlFor="meet-url"
               className="text-xs font-semibold tracking-wide text-stone-500 uppercase"
             >
-              Enlace de Meet
+              {t('admin.meetLink')}
             </label>
             <input
               id="meet-url"
@@ -563,7 +562,7 @@ export function AdminMeetingEditor() {
               autoComplete="off"
               value={meetUrl}
               onChange={(e) => setMeetUrl(e.target.value)}
-              placeholder="https://meet.google.com/…"
+              placeholder={t('admin.meetPlaceholder')}
               className="mt-1.5 min-h-12 w-full rounded-xl border border-stone-200 bg-[#F9F6F0] px-3.5 text-base text-stone-900 placeholder:text-stone-400 focus:border-[#E99313] focus:ring-2 focus:ring-[#E99313]/30 focus:outline-none"
             />
           </div>
@@ -573,7 +572,7 @@ export function AdminMeetingEditor() {
               htmlFor="meet-starts"
               className="text-xs font-semibold tracking-wide text-stone-500 uppercase"
             >
-              Fecha y hora
+              {t('admin.dateTime')}
             </label>
             <input
               id="meet-starts"
@@ -607,7 +606,7 @@ export function AdminMeetingEditor() {
             onClick={() => void handleSave()}
             className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-[#1A1513] px-4 text-base font-semibold text-white active:bg-stone-800 disabled:opacity-40"
           >
-            {busy ? 'Guardando…' : 'Guardar'}
+            {busy ? t('admin.saving') : t('admin.save')}
           </button>
         </div>
       )}

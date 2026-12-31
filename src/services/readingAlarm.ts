@@ -1,4 +1,9 @@
 import { todayLocalISO } from '../lib/dates'
+import i18n from '../i18n'
+
+export function readingAlarmMessage(): string {
+  return i18n.t('alarm.message')
+}
 
 export const READING_ALARM_MESSAGE = 'Es hora de leer la Biblia.'
 export const READING_ALARM_STORAGE_KEY = 'hakham_reading_alarm_v1'
@@ -89,13 +94,13 @@ async function notifyReadingAlarmNow(): Promise<boolean> {
     const registration = await navigator.serviceWorker?.ready
     if (registration) {
       await registration.showNotification('Hakham', {
-        body: READING_ALARM_MESSAGE,
+        body: readingAlarmMessage(),
         icon: '/icons/icon-192.png',
         badge: '/icons/icon-192.png',
         tag: 'hakham-reading-alarm',
       })
     } else {
-      new Notification('Hakham', { body: READING_ALARM_MESSAGE })
+      new Notification('Hakham', { body: readingAlarmMessage() })
     }
     return true
   } catch {
@@ -143,7 +148,7 @@ export function startReadingAlarmEngine(options: ReadingAlarmEngineOptions): () 
     if (current.lastTriggeredDate === cheapKey) return
     saveReadingAlarm({ ...current, lastTriggeredDate: cheapKey })
     const notified = await notifyReadingAlarmNow().catch(() => false)
-    if (!notified && !stopped) options.onInAppAlert(READING_ALARM_MESSAGE)
+    if (!notified && !stopped) options.onInAppAlert(readingAlarmMessage())
   }
 
   void check()
@@ -194,8 +199,8 @@ export function generateReadingAlarmIcs(pref: ReadingAlarmPref, now: Date = new 
     `UID:hakham-alarma-lectura@hakham.vercel.app`,
     `DTSTART:${formatIcsLocal(next)}`,
     `RRULE:FREQ=WEEKLY;BYDAY=${byDay}`,
-    `SUMMARY:${READING_ALARM_MESSAGE}`,
-    `DESCRIPTION:${READING_ALARM_MESSAGE}`,
+    `SUMMARY:${readingAlarmMessage()}`,
+    `DESCRIPTION:${readingAlarmMessage()}`,
     'END:VEVENT',
     'END:VCALENDAR',
   ]

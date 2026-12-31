@@ -1,4 +1,6 @@
 import type { LevelDef } from '../data/levels'
+import i18n from '../i18n'
+import { LEVEL_NAME_KEYS } from '../data/levels'
 
 export type LevelCardFormat = 'square' | 'story'
 export type LevelCardBgKey = 'espresso' | 'crema' | 'negro' | 'nivel' | 'sepia'
@@ -210,7 +212,7 @@ export function drawLevelCard(
 
   ctx.fillStyle = colors.text
   ctx.font = `900 ${story ? 104 : 92}px Merriweather, Georgia, serif`
-  ctx.fillText(level.name, width / 2, nameY)
+  ctx.fillText(i18n.t(`levels.${LEVEL_NAME_KEYS[level.level - 1]}`), width / 2, nameY)
 
   ctx.fillStyle = colors.muted
   ctx.font = `600 42px system-ui, -apple-system, "Segoe UI", sans-serif`
@@ -222,7 +224,7 @@ export function drawLevelCard(
 
   ctx.fillStyle = level.accent
   ctx.font = `700 38px Merriweather, Georgia, serif`
-  ctx.fillText('Seamos sabios', width / 2, footerY)
+  ctx.fillText(i18n.t('share.motto'), width / 2, footerY)
 
   return true
 }

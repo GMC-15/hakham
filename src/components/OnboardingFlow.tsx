@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   BookOpen,
   Check,
@@ -49,6 +50,7 @@ export function OnboardingFlow({
   initialPlanStartDate,
   remindersEnabled,
 }: OnboardingFlowProps) {
+  const { t } = useTranslation()
   const installedTexts = useLiveQuery(() => hakhamDB.bibleTexts.toArray(), [])
   const [step, setStep] = useState(0)
   const [startMode, setStartMode] = useState<'day1' | 'today'>(
@@ -185,22 +187,22 @@ export function OnboardingFlow({
   const tourAreas = [
     {
       Icon: Sun,
-      title: 'Home',
+      title: t('nav.home'),
       text: 'Leer ahora y Continuar lectura, con auto-marcado inteligente y un recordatorio amable si llevas 2 días sin leer.',
     },
     {
       Icon: BookOpen,
-      title: 'Biblia',
+      title: t('nav.bible'),
       text: 'Tu plan Año Cronológico 2027, cambio entre versiones offline, resaltado y comentarios por versículo, y tarjetas para compartir.',
     },
     {
       Icon: Library,
-      title: 'Libros',
+      title: t('nav.books'),
       text: 'Tu biblioteca personal en MD/PDF, totalmente independiente del plan bíblico.',
     },
     {
       Icon: TrendingUp,
-      title: 'Progreso',
+      title: t('nav.progress'),
       text: 'Estadísticas de tu año, racha y respaldo local en JSON.',
     },
   ]

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { createPortal } from 'react-dom'
 import { Check, Download, Link2, Share2, X } from 'lucide-react'
 import {
@@ -19,6 +20,7 @@ interface ChallengeShareModalProps {
 
 /** Compartir reto a pantalla completa: vista previa, mensaje editable y opciones PNG. */
 export function ChallengeShareModal({ data, initialMessage, onClose }: ChallengeShareModalProps) {
+  const { t } = useTranslation()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [bg, setBg] = useState<LevelCardBgKey>('espresso')
   const [format, setFormat] = useState<LevelCardFormat>('square')
@@ -54,7 +56,7 @@ export function ChallengeShareModal({ data, initialMessage, onClose }: Challenge
       () => 'failed' as const,
     )
     setBusy(false)
-    if (result === 'failed') setNotice('No se pudo generar la tarjeta.')
+    if (result === 'failed') setNotice(t('share.generateFailed'))
     else onClose()
   }
 
@@ -74,7 +76,7 @@ export function ChallengeShareModal({ data, initialMessage, onClose }: Challenge
       window.setTimeout(() => URL.revokeObjectURL(url), 4000)
       onClose()
     } catch {
-      setNotice('No se pudo descargar la tarjeta.')
+      setNotice(t('share.downloadFailed'))
     } finally {
       setBusy(false)
     }
@@ -87,7 +89,7 @@ export function ChallengeShareModal({ data, initialMessage, onClose }: Challenge
       setCopied(true)
       window.setTimeout(() => setCopied(false), 2000)
     } else {
-      setNotice('No se pudo copiar el texto.')
+      setNotice(t('share.copyFailed'))
     }
   }
 
@@ -100,7 +102,7 @@ export function ChallengeShareModal({ data, initialMessage, onClose }: Challenge
       }}
       role="dialog"
       aria-modal="true"
-      aria-label="Compartir reto"
+      aria-label={t('share.shareChallengeTitle')}
       onClick={onClose}
       onTouchStart={(e) => e.stopPropagation()}
       onTouchEnd={(e) => e.stopPropagation()}
@@ -113,7 +115,7 @@ export function ChallengeShareModal({ data, initialMessage, onClose }: Challenge
         onPointerDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h2 className="font-serif text-lg font-semibold text-stone-900">Compartir reto</h2>
+          <h2 className="font-serif text-lg font-semibold text-stone-900">{t('share.shareChallengeTitle')}</h2>
           <button
             type="button"
             onClick={onClose}
@@ -138,7 +140,7 @@ export function ChallengeShareModal({ data, initialMessage, onClose }: Challenge
               htmlFor="challenge-message"
               className="text-xs font-semibold tracking-wide text-stone-500 uppercase"
             >
-              Tu mensaje
+              {t('share.yourMessage')}
             </label>
             <span className="text-xs text-stone-400 tabular-nums">{message.length}/300</span>
           </div>
@@ -173,7 +175,7 @@ export function ChallengeShareModal({ data, initialMessage, onClose }: Challenge
           className="mt-4 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-[#1A1513] px-4 text-base font-semibold text-white active:bg-stone-800 disabled:opacity-40"
         >
           <Share2 className="h-5 w-5" />
-          {busy ? 'Generando…' : 'Compartir'}
+          {busy ? t('share.generating') : t('common.share')}
         </button>
         <div className="mt-2 flex gap-2">
           <button
@@ -183,7 +185,7 @@ export function ChallengeShareModal({ data, initialMessage, onClose }: Challenge
             className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-stone-200 text-sm font-semibold text-stone-700 active:bg-stone-100 disabled:opacity-40"
           >
             <Download className="h-4 w-4" />
-            Descargar
+            {t('common.download')}
           </button>
           <button
             type="button"
@@ -191,7 +193,7 @@ export function ChallengeShareModal({ data, initialMessage, onClose }: Challenge
             className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-stone-200 text-sm font-semibold text-stone-700 active:bg-stone-100"
           >
             {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Link2 className="h-4 w-4" />}
-            {copied ? 'Copiado' : 'Copiar texto'}
+            {copied ? t('share.copied') : t('common.copyText')}
           </button>
         </div>
       </div>

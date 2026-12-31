@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { AlarmClock, CalendarPlus, Check } from 'lucide-react'
 import {
-  READING_ALARM_MESSAGE,
   downloadReadingAlarmIcs,
   loadReadingAlarm,
   saveReadingAlarm,
@@ -9,15 +9,15 @@ import {
   type ReadingAlarmPref,
 } from '../services/readingAlarm'
 
-const DAY_BUTTONS: Array<{ day: number; short: string; label: string }> = [
-  { day: 1, short: 'Lu', label: 'Lunes' },
-  { day: 2, short: 'Ma', label: 'Martes' },
-  { day: 3, short: 'Mi', label: 'Miércoles' },
-  { day: 4, short: 'Ju', label: 'Jueves' },
-  { day: 5, short: 'Vi', label: 'Viernes' },
-  { day: 6, short: 'Sá', label: 'Sábado' },
-  { day: 0, short: 'Do', label: 'Domingo' },
-]
+const DAY_KEYS = [
+  { day: 1, key: 'lu' },
+  { day: 2, key: 'ma' },
+  { day: 3, key: 'mi' },
+  { day: 4, key: 'ju' },
+  { day: 5, key: 'vi' },
+  { day: 6, key: 'sa' },
+  { day: 0, key: 'do' },
+] as const
 
 function isStandalone(): boolean {
   try {
@@ -37,8 +37,9 @@ function currentPermission(): PermissionState {
   return Notification.permission
 }
 
-/** Alarma de lectura diaria: hora y días elegidos por el usuario (localStorage). */
+/** {t('alarm.title')} diaria: hora y días elegidos por el usuario (localStorage). */
 export function ReadingAlarmSettings() {
+  const { t } = useTranslation()
   const [initial] = useState<ReadingAlarmPref>(loadReadingAlarm)
   const [enabled, setEnabled] = useState(initial.enabled)
   const [timeValue, setTimeValue] = useState(
@@ -77,12 +78,12 @@ export function ReadingAlarmSettings() {
   const handleSave = () => {
     setErrorMsg(null)
     if (days.length === 0) {
-      setErrorMsg('Selecciona al menos un día.')
+      setErrorMsg(t('alarm.selectDayError'))
       return
     }
     const parsed = parseTime()
     if (!parsed) {
-      setErrorMsg('Hora no válida.')
+      setErrorMsg(t('alarm.invalidTime'))
       return
     }
     const current = loadReadingAlarm()
@@ -112,12 +113,12 @@ export function ReadingAlarmSettings() {
   const handleCalendar = () => {
     setErrorMsg(null)
     if (days.length === 0) {
-      setErrorMsg('Selecciona al menos un día.')
+      setErrorMsg(t('alarm.selectDayError'))
       return
     }
     const parsed = parseTime()
     if (!parsed) {
-      setErrorMsg('Hora no válida.')
+      setErrorMsg(t('alarm.invalidTime'))
       return
     }
     const current = loadReadingAlarm()
@@ -138,13 +139,13 @@ export function ReadingAlarmSettings() {
       <div className="flex min-h-11 items-center justify-between gap-3">
         <h3 className="flex items-center gap-1.5 text-sm font-semibold text-stone-900">
           <AlarmClock className="h-4 w-4 text-[#E99313]" />
-          Alarma de lectura
+          {t('alarm.title')}
         </h3>
         <button
           type="button"
           role="switch"
           aria-checked={enabled}
-          aria-label="Activa"
+          aria-label={t('alarm.active')}
           onClick={() => setEnabled((v) => !v)}
           className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${
             enabled ? 'bg-[#E99313]' : 'bg-stone-300'
@@ -163,7 +164,7 @@ export function ReadingAlarmSettings() {
           htmlFor="reading-alarm-time"
           className="text-xs font-semibold tracking-wide text-stone-500 uppercase"
         >
-          Hora
+          {t('alarm.hour')}
         </label>
         <input
           id="reading-alarm-time"
@@ -175,15 +176,15 @@ export function ReadingAlarmSettings() {
       </div>
 
       <div className="mt-3">
-        <p className="text-xs font-semibold tracking-wide text-stone-500 uppercase">Días</p>
+        <p className="text-xs font-semibold tracking-wide text-stone-500 uppercase">{t('alarm.days')}</p>
         <div className="mt-1.5 grid grid-cols-7 gap-1">
-          {DAY_BUTTONS.map(({ day, short, label }) => {
+          {DAY_KEYS.map(({ day, key }) => {
             const active = days.includes(day)
             return (
               <button
                 key={day}
                 type="button"
-                aria-label={label}
+                aria-label={t(`alarm.dayFull.${key}`)}
                 aria-pressed={active}
                 onClick={() => toggleDay(day)}
                 className={`flex h-11 w-full min-w-9 items-center justify-center rounded-full text-xs font-bold ${
@@ -192,7 +193,7 @@ export function ReadingAlarmSettings() {
                     : 'border border-stone-200 text-stone-500 active:bg-stone-100'
                 }`}
               >
-                {short}
+                {t(`alarm.dayShort.${key}`)}
               </button>
             )
           })}
@@ -201,12 +202,12 @@ export function ReadingAlarmSettings() {
 
       {showBlocked && (
         <p role="alert" className="mt-2 text-[11px] font-medium text-red-600">
-          Permiso bloqueado en ajustes del navegador.
+          {t('alarm.blocked')}
         </p>
       )}
       {showInstallHint && (
         <p className="mt-2 text-[11px] text-stone-500">
-          Instala Hakham en inicio para recibir avisos.
+          {t('alarm.installHint')}
         </p>
       )}
       {errorMsg && !showBlocked && (
@@ -221,7 +222,7 @@ export function ReadingAlarmSettings() {
           className="mt-2.5 flex items-center gap-1.5 rounded-xl border border-[#E99313]/40 bg-[#F6F1E7] px-3 py-2 text-sm font-medium text-stone-800"
         >
           <AlarmClock className="h-4 w-4 shrink-0 text-[#E99313]" />
-          {READING_ALARM_MESSAGE}
+          {t('alarm.message')}
         </p>
       )}
 
@@ -232,14 +233,14 @@ export function ReadingAlarmSettings() {
           className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#1A1513] px-3 text-sm font-semibold text-white active:bg-stone-800"
         >
           {savedMsg ? <Check className="h-4 w-4 text-[#E99313]" /> : null}
-          {savedMsg ? 'Alarma guardada' : 'Guardar'}
+          {savedMsg ? t('alarm.saved') : t('alarm.save')}
         </button>
         <button
           type="button"
           onClick={() => void handleTest()}
           className="flex min-h-11 flex-1 items-center justify-center rounded-xl border-2 border-stone-200 text-sm font-semibold text-stone-700 active:bg-stone-100"
         >
-          Probar
+          {t('alarm.test')}
         </button>
       </div>
       <button
@@ -248,7 +249,7 @@ export function ReadingAlarmSettings() {
         className="mt-2 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl text-sm font-semibold text-[#8A6D1F] active:bg-stone-100"
       >
         <CalendarPlus className="h-4 w-4" />
-        Añadir al calendario
+        {t('alarm.addCalendar')}
       </button>
     </div>
   )

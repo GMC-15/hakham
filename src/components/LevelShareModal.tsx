@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { createPortal } from 'react-dom'
 import { Check, Download, Link2, Share2, X } from 'lucide-react'
 import {
@@ -24,6 +25,7 @@ interface PickerProps {
 
 /** Selector compacto de fondo y formato de la tarjeta PNG. */
 export function LevelCardOptionsPicker({ bg, onBg, format, onFormat, variant = 'light' }: PickerProps) {
+  const { t } = useTranslation()
   const chip = (active: boolean) =>
     variant === 'dark'
       ? `flex min-h-10 items-center gap-1.5 rounded-full px-3 text-xs font-semibold ${
@@ -48,7 +50,7 @@ export function LevelCardOptionsPicker({ bg, onBg, format, onFormat, variant = '
               className="h-3 w-3 rounded-full border border-black/15"
               style={{ backgroundColor: def.swatch }}
             />
-            {def.label}
+            {t(`share.bg${def.key === 'nivel' ? 'Level' : def.key === 'negro' ? 'Negro' : def.key === 'espresso' ? 'Espresso' : def.key === 'crema' ? 'Crema' : def.key === 'sepia' ? 'Sepia' : 'Oro'}`)}
           </button>
         ))}
       </div>
@@ -59,7 +61,7 @@ export function LevelCardOptionsPicker({ bg, onBg, format, onFormat, variant = '
           onClick={() => onFormat('square')}
           className={chip(format === 'square')}
         >
-          Cuadrado (1:1)
+          {t('share.square')}
         </button>
         <button
           type="button"
@@ -67,7 +69,7 @@ export function LevelCardOptionsPicker({ bg, onBg, format, onFormat, variant = '
           onClick={() => onFormat('story')}
           className={chip(format === 'story')}
         >
-          Historia (9:16)
+          {t('share.story')}
         </button>
       </div>
     </div>
@@ -81,6 +83,7 @@ interface LevelShareModalProps {
 
 /** Vista previa y envío de la tarjeta PNG de nivel (portal a document.body). */
 export function LevelShareModal({ data, onClose }: LevelShareModalProps) {
+  const { t } = useTranslation()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [bg, setBg] = useState<LevelCardBgKey>('espresso')
   const [format, setFormat] = useState<LevelCardFormat>('square')
@@ -111,7 +114,7 @@ export function LevelShareModal({ data, onClose }: LevelShareModalProps) {
     const result = await shareLevelCard(data, opts).catch(() => 'failed' as const)
     setBusy(false)
     if (result === 'failed') {
-      setNotice('No se pudo generar la tarjeta.')
+      setNotice(t('share.generateFailed'))
     } else {
       onClose()
     }
@@ -133,7 +136,7 @@ export function LevelShareModal({ data, onClose }: LevelShareModalProps) {
       window.setTimeout(() => URL.revokeObjectURL(url), 4000)
       onClose()
     } catch {
-      setNotice('No se pudo descargar la tarjeta.')
+      setNotice(t('share.downloadFailed'))
     } finally {
       setBusy(false)
     }
@@ -146,7 +149,7 @@ export function LevelShareModal({ data, onClose }: LevelShareModalProps) {
       setCopied(true)
       window.setTimeout(() => setCopied(false), 2000)
     } else {
-      setNotice('No se pudo copiar el texto.')
+      setNotice(t('share.copyFailed'))
     }
   }
 
@@ -159,7 +162,7 @@ export function LevelShareModal({ data, onClose }: LevelShareModalProps) {
       }}
       role="dialog"
       aria-modal="true"
-      aria-label="Compartir tarjeta de nivel"
+      aria-label={t('share.shareLevelTitle')}
       onClick={onClose}
       onTouchStart={(e) => e.stopPropagation()}
       onTouchEnd={(e) => e.stopPropagation()}
@@ -172,7 +175,7 @@ export function LevelShareModal({ data, onClose }: LevelShareModalProps) {
         onPointerDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h2 className="font-serif text-lg font-semibold text-stone-900">Compartir nivel</h2>
+          <h2 className="font-serif text-lg font-semibold text-stone-900">{t('share.shareLevelTitle')}</h2>
           <button
             type="button"
             onClick={onClose}
@@ -208,7 +211,7 @@ export function LevelShareModal({ data, onClose }: LevelShareModalProps) {
           className="mt-4 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-[#1A1513] px-4 text-base font-semibold text-white active:bg-stone-800 disabled:opacity-40"
         >
           <Share2 className="h-5 w-5" />
-          {busy ? 'Generando…' : 'Compartir'}
+          {busy ? t('share.generating') : t('common.share')}
         </button>
         <div className="mt-2 flex gap-2">
           <button
@@ -218,7 +221,7 @@ export function LevelShareModal({ data, onClose }: LevelShareModalProps) {
             className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-stone-200 text-sm font-semibold text-stone-700 active:bg-stone-100 disabled:opacity-40"
           >
             <Download className="h-4 w-4" />
-            Descargar
+            {t('common.download')}
           </button>
           <button
             type="button"
@@ -226,7 +229,7 @@ export function LevelShareModal({ data, onClose }: LevelShareModalProps) {
             className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-stone-200 text-sm font-semibold text-stone-700 active:bg-stone-100"
           >
             {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Link2 className="h-4 w-4" />}
-            {copied ? 'Copiado' : 'Copiar texto'}
+            {copied ? t('share.copied') : t('common.copyText')}
           </button>
         </div>
       </div>

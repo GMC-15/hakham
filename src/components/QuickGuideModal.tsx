@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { createPortal } from 'react-dom'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
-import { LEVELS } from '../data/levels'
+import { LEVELS, LEVEL_NAME_KEYS } from '../data/levels'
 import { useBodyScrollLock, useEscapeKey } from '../lib/modalHooks'
 import { GemBadge } from './GemBadge'
 
@@ -10,17 +11,18 @@ interface QuickGuideModalProps {
   onClose: () => void
 }
 
-const POINTS_ROWS: Array<[string, string]> = [
-  ['Lectura del día', '+25'],
-  ['Racha diaria', '+5 a +15'],
-  ['Nota en un versículo', '+10'],
-  ['Meta diaria de libro', '+10'],
-  ['Challenge completado', '+150'],
-  ['Día de gracia', '1 por mes'],
+const POINTS_ROWS: Array<{ labelKey: string; valueKey?: string; value?: string }> = [
+  { labelKey: 'guide.rows.bible', value: '+25' },
+  { labelKey: 'guide.rows.streak', valueKey: 'guide.streakRange' },
+  { labelKey: 'guide.rows.note', value: '+10' },
+  { labelKey: 'guide.rows.book', value: '+10' },
+  { labelKey: 'guide.rows.challenge', value: '+150' },
+  { labelKey: 'guide.rows.grace', valueKey: 'guide.graceOnce' },
 ]
 
 /** Guía rápida interactiva de 4 fichas (no sustituye el recorrido inicial). */
 export function QuickGuideModal({ open, onClose }: QuickGuideModalProps) {
+  const { t } = useTranslation()
   const [step, setStep] = useState(0)
   const touchStartX = useRef<number | null>(null)
   useBodyScrollLock(open)
@@ -40,7 +42,7 @@ export function QuickGuideModal({ open, onClose }: QuickGuideModalProps) {
       }}
       role="dialog"
       aria-modal="true"
-      aria-label="Guía rápida"
+      aria-label={t('guide.title')}
       onClick={onClose}
       onTouchStart={(e) => e.stopPropagation()}
       onTouchEnd={(e) => e.stopPropagation()}
@@ -63,11 +65,11 @@ export function QuickGuideModal({ open, onClose }: QuickGuideModalProps) {
         onPointerDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h2 className="font-serif text-lg font-semibold text-stone-900">Guía rápida</h2>
+          <h2 className="font-serif text-lg font-semibold text-stone-900">{t('guide.title')}</h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Cerrar guía rápida"
+            aria-label={t('guide.closeAria')}
             className="flex h-10 w-10 items-center justify-center rounded-full text-stone-500 active:bg-stone-100"
           >
             <X className="h-5 w-5" />
@@ -87,12 +89,12 @@ export function QuickGuideModal({ open, onClose }: QuickGuideModalProps) {
 
         {step === 0 && (
           <div className="py-4">
-            <h3 className="text-center font-serif text-xl font-semibold text-stone-900">Niveles</h3>
+            <h3 className="text-center font-serif text-xl font-semibold text-stone-900">{t('guide.levels')}</h3>
             <div className="mt-4 grid grid-cols-3 gap-3">
               {LEVELS.map((level) => (
                 <div key={level.level} className="flex flex-col items-center gap-1">
                   <GemBadge level={level} className="h-12 w-12" />
-                  <span className="text-sm font-semibold text-stone-800">{level.name}</span>
+                  <span className="text-sm font-semibold text-stone-800">{t(`levels.${LEVEL_NAME_KEYS[level.level - 1]}`)}</span>
                   <span className="text-xs text-stone-500">
                     {level.minPoints.toLocaleString('es-ES')} pts
                   </span>
@@ -104,15 +106,15 @@ export function QuickGuideModal({ open, onClose }: QuickGuideModalProps) {
 
         {step === 1 && (
           <div className="py-4">
-            <h3 className="text-center font-serif text-xl font-semibold text-stone-900">Puntos</h3>
+            <h3 className="text-center font-serif text-xl font-semibold text-stone-900">{t('guide.points')}</h3>
             <ul className="mt-4 space-y-2">
-              {POINTS_ROWS.map(([label, value]) => (
+              {POINTS_ROWS.map(({ labelKey, valueKey, value }) => (
                 <li
-                  key={label}
+                  key={labelKey}
                   className="flex items-center justify-between rounded-xl bg-[#F9F6F0] px-3.5 py-2.5 text-sm"
                 >
-                  <span className="text-stone-700">{label}</span>
-                  <strong className="text-stone-900">{value}</strong>
+                  <span className="text-stone-700">{t(labelKey)}</span>
+                  <strong className="text-stone-900">{valueKey ? t(valueKey) : value}</strong>
                 </li>
               ))}
             </ul>
@@ -121,19 +123,18 @@ export function QuickGuideModal({ open, onClose }: QuickGuideModalProps) {
 
         {step === 2 && (
           <div className="py-6 text-center">
-            <h3 className="font-serif text-xl font-semibold text-stone-900">Challenges</h3>
+            <h3 className="font-serif text-xl font-semibold text-stone-900">{t('guide.challenges')}</h3>
             <p className="mx-auto mt-2 max-w-65 text-sm leading-relaxed text-stone-600">
-              26 retos quincenales durante 2027, uno cada dos semanas.
+              {t('guide.challengesText')}
             </p>
           </div>
         )}
 
         {step === 3 && (
           <div className="py-6 text-center">
-            <h3 className="font-serif text-xl font-semibold text-stone-900">Oración</h3>
+            <h3 className="font-serif text-xl font-semibold text-stone-900">{t('guide.prayer')}</h3>
             <p className="mx-auto mt-2 max-w-65 text-sm leading-relaxed text-stone-600">
-              Tus pedidos son privados y se envían desde Home, junto a la reunión mensual por
-              Google Meet.
+              {t('guide.prayerText')}
             </p>
           </div>
         )}
@@ -146,7 +147,7 @@ export function QuickGuideModal({ open, onClose }: QuickGuideModalProps) {
             className="flex min-h-12 flex-1 items-center justify-center gap-1 rounded-2xl border-2 border-stone-200 text-sm font-semibold text-stone-700 active:bg-stone-100 disabled:opacity-35"
           >
             <ChevronLeft className="h-4 w-4" />
-            Anterior
+            {t('guide.prev')}
           </button>
           <button
             type="button"
@@ -154,10 +155,10 @@ export function QuickGuideModal({ open, onClose }: QuickGuideModalProps) {
             className="flex min-h-12 flex-1 items-center justify-center gap-1 rounded-2xl bg-[#1A1513] text-sm font-semibold text-white active:bg-stone-800"
           >
             {last ? (
-              'Listo'
+              t('guide.done')
             ) : (
               <>
-                Siguiente
+                {t('guide.next')}
                 <ChevronRight className="h-4 w-4" />
               </>
             )}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   BookOpen,
   Check,
@@ -114,6 +115,7 @@ export function BibleView({
   importHint,
   onCloseImportHint,
 }: BibleViewProps) {
+  const { t } = useTranslation()
   const { isAdmin } = useRoleMode()
   const plan = useLiveQuery(() => hakhamDB.biblePlan.orderBy('id').toArray(), [])
   const bibleBooks = useLiveQuery(
@@ -400,7 +402,7 @@ export function BibleView({
           createdAt: Date.now(),
         })
       }
-      setAdminBibleStatus(`«${title}» guardada en este dispositivo, lista offline en Mis Biblias instaladas.`)
+      setAdminBibleStatus(`«${title}» guardada en este dispositivo, lista offline en {t('bible.installedTitle')}.`)
       setAdminBibleFile(null)
       setAdminBibleInfo(null)
       setAdminBibleTitle('')
@@ -497,9 +499,9 @@ export function BibleView({
   const biblesCount = sortedBibles.length + sortedTexts.length
 
   const subtabs: Array<{ id: BibleSubtab; label: string; count?: number }> = [
-    { id: 'plan', label: 'Plan Cronológico', count: total },
-    { id: 'bibles', label: 'Mis Biblias', count: biblesCount },
-    { id: 'highlights', label: 'Resaltados y notas', count: sortedHighlights.length },
+    { id: 'plan', label: t('bible.planTab'), count: total },
+    { id: 'bibles', label: t('bible.myBibles'), count: biblesCount },
+    { id: 'highlights', label: t('bible.highlights'), count: sortedHighlights.length },
   ]
 
   const languageOptions = (() => {
@@ -568,12 +570,10 @@ export function BibleView({
           <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
             <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-stone-900">
               <BookOpen className="h-5 w-5 text-amber-700" />
-              Elige tu plan de lectura
+              {t('bible.choosePlan')}
             </h2>
             <p className="mt-1 text-sm leading-relaxed text-stone-500">
-              Planes anuales y mensuales para leer la Biblia con constancia, paso a paso. Al
-              activar uno se reemplaza tu plan actual (el progreso por día empieza de cero en el
-              nuevo plan).
+              {t('bible.choosePlanDesc')}
             </p>
             {planCatalogStatus && (
               <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
@@ -609,7 +609,7 @@ export function BibleView({
                           )}
                         </span>
                         <span className="block text-xs font-medium text-stone-500">
-                          {def.durationDays.toLocaleString('es-ES')} días · {def.categoryLabel}
+                          {t('bible.daysLabel', { count: def.durationDays })} · {def.categoryLabel}
                         </span>
                       </span>
                       <ChevronDown
@@ -637,7 +637,7 @@ export function BibleView({
                                   : 'bg-amber-100 text-stone-900 active:bg-amber-200'
                               }`}
                             >
-                              {busy ? 'Activando…' : confirming ? 'Confirmar reemplazo' : 'Usar este plan'}
+                              {busy ? t('bible.activating') : confirming ? t('bible.confirmReplace') : t('bible.usePlan')}
                             </button>
                           )}
                         </div>
@@ -1089,14 +1089,14 @@ export function BibleView({
             <div className="flex items-center justify-between gap-3">
               <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-stone-900">
                 <BookOpen className="h-5 w-5 text-amber-700" />
-                Mis Biblias instaladas
+                {t('bible.installedTitle')}
               </h2>
               <span className="rounded-full bg-stone-100 px-2.5 py-1 text-[11px] font-bold text-stone-600">
                 {biblesCount}
               </span>
             </div>
             <p className="mt-1 text-xs text-stone-400">
-              Guardadas en este dispositivo: se leen siempre, incluso sin conexión.
+              {t('bible.installedDesc')}
             </p>
 
             {!structuredTexts || !bibleBooks ? (
@@ -1104,8 +1104,7 @@ export function BibleView({
             ) : sortedTexts.length === 0 && sortedBibles.length === 0 ? (
               <>
                 <p className="mt-3 text-sm leading-relaxed text-stone-500">
-                  Aún no tienes Biblias instaladas. Descarga una versión abajo para leerla sin
-                  conexión.
+                  {t('bible.noBiblesYet')}
                 </p>
                 <button
                   type="button"
@@ -1289,11 +1288,10 @@ export function BibleView({
           <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
             <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-stone-900">
               <Download className="h-5 w-5 text-amber-700" />
-              Biblias disponibles para descargar
+              {t('bible.catalogTitle')}
             </h2>
             <p className="mt-1 text-sm leading-relaxed text-stone-500">
-              Descarga una versión una vez (con internet) y queda guardada en este dispositivo
-              para leerla offline. Cada versión conserva su licencia indicada en su fila.
+              {t('bible.catalogDesc')}
             </p>
 
             {catalogNotice && (
@@ -1317,16 +1315,16 @@ export function BibleView({
                 <input
                   value={catalogQuery}
                   onChange={(e) => setCatalogQuery(e.target.value)}
-                  placeholder="Buscar versión (ej. RVR, Nueva…)"
+                  placeholder={t('bible.searchPlaceholder')}
                   inputMode="search"
-                  aria-label="Buscar en el catálogo"
+                  aria-label={t('bible.searchAria')}
                   className="min-h-12 w-full rounded-2xl border border-stone-200 bg-white pr-3 pl-11 text-base text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 focus:outline-none"
                 />
               </div>
               <select
                 value={langFilter}
                 onChange={(e) => setLangFilter(e.target.value)}
-                aria-label="Filtrar por idioma"
+                aria-label={t('bible.filterLanguageAria')}
                 className="min-h-12 rounded-2xl border border-stone-200 bg-white px-3 text-base text-stone-900 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 focus:outline-none"
               >
                 {languageOptions.map(([code, label]) => (
@@ -1334,15 +1332,15 @@ export function BibleView({
                     {label}
                   </option>
                 ))}
-                <option value="all">Todos</option>
+                <option value="all">{t('bible.allLanguages')}</option>
               </select>
             </div>
 
             {catalogLoading ? (
-              <p className="mt-4 text-sm text-stone-500">Cargando el catálogo…</p>
+              <p className="mt-4 text-sm text-stone-500">{t('bible.catalogLoading')}</p>
             ) : filteredCatalog.length === 0 ? (
               <p className="mt-4 text-sm text-stone-500">
-                No hay versiones para ese filtro. Prueba con «Todos» o sin texto de búsqueda.
+                {t('bible.catalogEmpty')}
               </p>
             ) : (
               <ul className="mt-4 space-y-2">

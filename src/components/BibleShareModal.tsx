@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { createPortal } from 'react-dom'
 import { Check, Copy, Download, Share2, X } from 'lucide-react'
 import type { ReaderTheme } from '../db/hakhamDB'
@@ -81,6 +82,7 @@ function ShareToggle({
 }
 
 export function BibleShareModal({ entry, onClose, initialTheme }: BibleShareModalProps) {
+  const { t } = useTranslation()
   const [tab, setTab] = useState<ShareTab>('text')
   const [editableText, setEditableText] = useState(entry.text)
   const [includeVersion, setIncludeVersion] = useState(true)
@@ -146,7 +148,7 @@ export function BibleShareModal({ entry, onClose, initialTheme }: BibleShareModa
 
   const handleCopy = async () => {
     const ok = await copyToClipboard(getComposedText())
-    showNotice(ok ? 'Copiado' : 'No se pudo copiar')
+    showNotice(ok ? t('share.copied') : t('share.copyFailed'))
   }
 
   const handleShareText = async () => {
@@ -161,15 +163,15 @@ export function BibleShareModal({ entry, onClose, initialTheme }: BibleShareModa
       }
     }
     const ok = await copyToClipboard(text)
-    showNotice(ok ? 'Copiado (compartir no disponible)' : 'No se pudo copiar')
+    showNotice(ok ? t('share.copied') : t('share.copyFailed'))
   }
 
   const handleShareImage = async () => {
     const result = await shareVerseCard(verseCardData, { bg: cardBg, format }).catch(
       () => 'failed' as const,
     )
-    if (result === 'failed') showNotice('No se pudo generar la imagen')
-    else if (result === 'downloaded') showNotice('Imagen descargada (compartir no disponible)')
+    if (result === 'failed') showNotice(t('share.generateFailed'))
+    else if (result === 'downloaded') showNotice(t('share.shareUnavailableDownloaded'))
   }
 
   const handleDownloadImage = async () => {
@@ -177,7 +179,7 @@ export function BibleShareModal({ entry, onClose, initialTheme }: BibleShareModa
       () => null,
     )
     if (!blob) {
-      showNotice('No se pudo generar la imagen')
+      showNotice(t('share.generateFailed'))
       return
     }
     const url = URL.createObjectURL(blob)
@@ -188,12 +190,12 @@ export function BibleShareModal({ entry, onClose, initialTheme }: BibleShareModa
     link.click()
     link.remove()
     window.setTimeout(() => URL.revokeObjectURL(url), 4000)
-    showNotice('Imagen descargada')
+    showNotice(t('share.downloaded'))
   }
 
   const handleCopyImageText = async () => {
     const ok = await copyTextWithFallback(getComposedText())
-    showNotice(ok ? 'Copiado' : 'No se pudo copiar')
+    showNotice(ok ? t('share.copied') : t('share.copyFailed'))
   }
 
   const hasText = editableText.trim().length > 0
@@ -219,7 +221,7 @@ export function BibleShareModal({ entry, onClose, initialTheme }: BibleShareModa
       onTouchEnd={(e) => e.stopPropagation()}
       role="dialog"
       aria-modal="true"
-      aria-label="Compartir cita"
+      aria-label={t('share.quoteTitle')}
     >
       <div
         className="max-h-[92dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl bg-white text-stone-900 shadow-2xl sm:rounded-3xl"
@@ -230,23 +232,23 @@ export function BibleShareModal({ entry, onClose, initialTheme }: BibleShareModa
       >
         <div className="px-5 pt-5">
           <div className="flex items-center justify-between">
-            <h2 className="font-serif text-xl font-semibold">Compartir cita</h2>
+            <h2 className="font-serif text-xl font-semibold">{t('share.quoteTitle')}</h2>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Cerrar"
+              aria-label={t('common.close')}
               className="flex h-11 w-11 items-center justify-center rounded-full text-stone-500 active:bg-stone-100"
             >
               <X className="h-6 w-6" />
             </button>
           </div>
 
-          <div className="mt-3 grid grid-cols-2 gap-1 rounded-2xl bg-stone-100 p-1" role="tablist" aria-label="Modo de compartir">
+          <div className="mt-3 grid grid-cols-2 gap-1 rounded-2xl bg-stone-100 p-1" role="tablist" aria-label={t('share.quoteTitle')}>
             <button type="button" role="tab" aria-selected={tab === 'text'} onClick={() => setTab('text')} className={tabButtonClass(tab === 'text')}>
-              Texto
+              {t('share.textTab')}
             </button>
             <button type="button" role="tab" aria-selected={tab === 'image'} onClick={() => setTab('image')} className={tabButtonClass(tab === 'image')}>
-              Imagen para redes
+              {t('share.imageTab')}
             </button>
           </div>
         </div>
@@ -283,7 +285,7 @@ export function BibleShareModal({ entry, onClose, initialTheme }: BibleShareModa
                   className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl border-2 border-stone-200 text-sm font-semibold text-stone-800 active:bg-stone-100 disabled:opacity-40"
                 >
                   <Copy className="h-5 w-5" />
-                  Copiar texto
+                  {t('common.copyText')}
                 </button>
                 <button
                   type="button"
@@ -300,10 +302,10 @@ export function BibleShareModal({ entry, onClose, initialTheme }: BibleShareModa
             <>
               <div className="grid grid-cols-2 gap-1 rounded-2xl bg-stone-100 p-1" role="group" aria-label="Formato de imagen">
                 <button type="button" aria-pressed={format === 'square'} onClick={() => setFormat('square')} className={tabButtonClass(format === 'square')}>
-                  Cuadrado (1:1)
+                  {t('share.square')}
                 </button>
                 <button type="button" aria-pressed={format === 'story'} onClick={() => setFormat('story')} className={tabButtonClass(format === 'story')}>
-                  Historia (9:16)
+                  {t('share.story')}
                 </button>
               </div>
 
@@ -312,7 +314,7 @@ export function BibleShareModal({ entry, onClose, initialTheme }: BibleShareModa
                   <button
                     key={def.key}
                     type="button"
-                    aria-label={def.label}
+                    aria-label={t(`share.bg${def.key === 'negro' ? 'Negro' : def.key === 'espresso' ? 'Espresso' : def.key === 'crema' ? 'Crema' : def.key === 'sepia' ? 'Sepia' : 'Oro'}`)}
                     aria-pressed={cardBg === def.key}
                     onClick={() => setCardBg(def.key)}
                     className={`flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-semibold ${
@@ -325,7 +327,7 @@ export function BibleShareModal({ entry, onClose, initialTheme }: BibleShareModa
                       className="h-3 w-3 rounded-full border border-black/15"
                       style={{ backgroundColor: def.swatch }}
                     />
-                    {def.label}
+                    {t(`share.bg${def.key === 'negro' ? 'Negro' : def.key === 'espresso' ? 'Espresso' : def.key === 'crema' ? 'Crema' : def.key === 'sepia' ? 'Sepia' : 'Oro'}`)}
                   </button>
                 ))}
               </div>
@@ -364,7 +366,7 @@ export function BibleShareModal({ entry, onClose, initialTheme }: BibleShareModa
                   className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-stone-200 text-sm font-semibold text-stone-800 active:bg-stone-100"
                 >
                   <Copy className="h-4 w-4" />
-                  Copiar texto
+                  {t('common.copyText')}
                 </button>
               </div>
             </>

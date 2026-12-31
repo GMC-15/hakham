@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   BookOpen,
   FileText,
@@ -21,6 +22,7 @@ interface BooksViewProps {
 }
 
 export function BooksView({ onOpenBook }: BooksViewProps) {
+  const { t } = useTranslation()
   const { isAdmin } = useRoleMode()
   const books = useLiveQuery(() => hakhamDB.books.orderBy('createdAt').toArray(), [])
   const [title, setTitle] = useState('')
@@ -162,9 +164,9 @@ export function BooksView({ onOpenBook }: BooksViewProps) {
   return (
     <div className="space-y-4">
       <div className="px-1 pt-1">
-        <h1 className="font-serif text-3xl font-semibold text-stone-900">Libros</h1>
+        <h1 className="font-serif text-3xl font-semibold text-stone-900">{t('books.title')}</h1>
         <p className="mt-1 text-sm text-stone-500">
-          Tu biblioteca personal, en este dispositivo y sin conexión.
+          {t('books.subtitle')}
         </p>
       </div>
 
@@ -226,7 +228,7 @@ export function BooksView({ onOpenBook }: BooksViewProps) {
                 onChange={(e) => setTargetDate(e.target.value)}
                 className={`${inputClass} mt-1.5`}
               />
-              <p className="mt-1 text-[11px] text-stone-400">Por defecto: 31 de diciembre</p>
+              <p className="mt-1 text-[11px] text-stone-400">{t('books.defaultDateHint')}</p>
             </div>
           </div>
 
@@ -237,7 +239,7 @@ export function BooksView({ onOpenBook }: BooksViewProps) {
             className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#1A1513] text-base font-semibold text-white active:bg-stone-800 disabled:opacity-50"
           >
             <Plus className="h-6 w-6" />
-            {busy ? 'Importando…' : 'Añadir a la biblioteca'}
+            {busy ? t('books.importing') : t('books.addToLibrary')}
           </button>
           {status && (
             <p className={`rounded-xl px-3 py-2 text-sm ${isError ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-800'}`}>
@@ -252,7 +254,7 @@ export function BooksView({ onOpenBook }: BooksViewProps) {
         <p className="py-8 text-center text-sm text-stone-500">Cargando tu biblioteca…</p>
       ) : sorted.length === 0 ? (
         <p className="rounded-3xl border border-stone-200 bg-white px-5 py-8 text-center text-sm text-stone-500">
-          Tu biblioteca está vacía. Importa tu primer libro arriba.
+          {t('books.libraryEmpty')}
         </p>
       ) : (
         <ul className="space-y-3">

@@ -8,6 +8,7 @@ import { BibleView, type BibleSubtab } from './pages/BibleView'
 import { OnboardingFlow } from './components/OnboardingFlow'
 import { SplashScreen } from './components/SplashScreen'
 import { useLiveQuery } from './hooks/useLiveQuery'
+import { useTranslation } from 'react-i18next'
 import { BooksView } from './pages/BooksView'
 import { ProgressView } from './pages/ProgressView'
 import { TodayView } from './pages/TodayView'
@@ -27,14 +28,11 @@ import {
   type RoleMode,
 } from './utils/roleMode'
 import {
-  FEEDBACK_SENT_MESSAGE,
-  PRAYER_SENT_MESSAGE,
   initFeedbackSync,
   onFeedbackSent,
   onPrayerSent,
 } from './services/feedbackSync'
 import {
-  MEETING_REMINDER_MESSAGE,
   computeMeetingWindow,
   fetchMeeting,
   getCachedMeeting,
@@ -42,7 +40,6 @@ import {
   type MeetingWindow,
 } from './services/prayerMeeting'
 import {
-  READING_ALARM_MESSAGE,
   markReadingAlarmDismissed,
   startReadingAlarmEngine,
 } from './services/readingAlarm'
@@ -57,6 +54,7 @@ const BibleReaderView = lazy(() =>
 )
 
 export default function App() {
+  const { t } = useTranslation()
   const [tab, setTab] = useState<TabId>('today')
   const [readerBookId, setReaderBookId] = useState<number | null>(null)
   const [bibleReader, setBibleReader] = useState<{
@@ -101,8 +99,8 @@ export default function App() {
         feedbackToastTimer.current = null
       }, 6000)
     }
-    const unsubscribeFeedback = onFeedbackSent(() => showToast(FEEDBACK_SENT_MESSAGE))
-    const unsubscribePrayer = onPrayerSent(() => showToast(PRAYER_SENT_MESSAGE))
+    const unsubscribeFeedback = onFeedbackSent(() => showToast(t('feedback.sent')))
+    const unsubscribePrayer = onPrayerSent(() => showToast(t('prayer.sent')))
     const cleanupSync = initFeedbackSync()
     const stopReadingAlarm = startReadingAlarmEngine({
       isTodayBibleRead: async () => {
@@ -121,7 +119,7 @@ export default function App() {
       cleanupSync()
       stopReadingAlarm()
     }
-  }, [ready])
+  }, [ready, t])
 
   // Reunión mensual: banner descartable por sesión/reunión + notificación
   // local (solo si el permiso ya estaba concedido).
@@ -152,7 +150,7 @@ export default function App() {
       cancelled = true
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [ready])
+  }, [ready, t])
 
   // Celebración al subir de nivel: compara puntos con lastCelebratedLevel.
   const rewardEvents = useLiveQuery(() => hakhamDB.rewardEvents.toArray(), [])
@@ -437,7 +435,7 @@ export default function App() {
             className="flex w-full max-w-md items-start gap-2 rounded-2xl bg-[#1A1513] px-4 py-3 text-sm text-white shadow-2xl"
           >
             <div className="flex-1">
-              <p className="leading-snug font-medium">{MEETING_REMINDER_MESSAGE}</p>
+              <p className="leading-snug font-medium">{t('meeting.reminder')}</p>
               <button
                 type="button"
                 onClick={() => {
@@ -451,12 +449,12 @@ export default function App() {
                 }}
                 className="mt-2 rounded-lg bg-[#E99313] px-3 py-1.5 text-xs font-bold text-[#1A1513] active:opacity-80"
               >
-                Ver reunión mensual
+                {t('meeting.viewMeeting')}
               </button>
             </div>
             <button
               type="button"
-              aria-label="Cerrar aviso de reunión"
+              aria-label={t('meeting.closeNotice')}
               onClick={() => {
                 try {
                   if (meetingBanner.startsAt) {
@@ -498,9 +496,9 @@ export default function App() {
             <span className="flex-1">{feedbackToast}</span>
             <button
               type="button"
-              aria-label="Cerrar aviso"
+              aria-label={t('common.close')}
               onClick={() => {
-                if (feedbackToast === READING_ALARM_MESSAGE) markReadingAlarmDismissed()
+                if (feedbackToast === t('alarm.message')) markReadingAlarmDismissed()
                 setFeedbackToast(null)
               }}
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full active:bg-stone-800"

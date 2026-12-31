@@ -8,6 +8,9 @@ export interface LevelDef {
   variant: number
 }
 
+/** Claves i18n de nombres visibles por nivel (índice = level - 1). */
+export const LEVEL_NAME_KEYS = ['cobre', 'bronce', 'plata', 'oro', 'esmeralda', 'diamante'] as const
+
 export const LEVELS: LevelDef[] = [
   { level: 1, name: 'Cobre', minPoints: 0, primary: '#B87333', accent: '#D89A5B', variant: 0 },
   { level: 2, name: 'Bronce', minPoints: 250, primary: '#8C6239', accent: '#C49A6C', variant: 1 },

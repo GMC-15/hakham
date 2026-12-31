@@ -1,4 +1,5 @@
 import type { LevelDef } from '../data/levels'
+import i18n from '../i18n'
 import {
   loadLevelCardLogo,
   resolveLevelCardBg,
@@ -126,7 +127,7 @@ export function drawChallengeCard(
 
   ctx.fillStyle = accent
   ctx.font = `700 38px Merriweather, Georgia, serif`
-  ctx.fillText('Seamos sabios', width / 2, height - 110)
+  ctx.fillText(i18n.t('share.motto'), width / 2, height - 110)
   return true
 }
 

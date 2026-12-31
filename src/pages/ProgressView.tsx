@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   BookOpen,
   CalendarCheck,
@@ -40,6 +41,7 @@ function formatPercent(value: number): string {
 }
 
 export function ProgressView() {
+  const { t } = useTranslation()
   const plan = useLiveQuery(() => hakhamDB.biblePlan.orderBy('id').toArray(), [])
   const books = useLiveQuery(() => hakhamDB.books.orderBy('createdAt').toArray(), [])
   const settings = useLiveQuery(() => hakhamDB.settings.get(1), [])
@@ -63,7 +65,7 @@ export function ProgressView() {
   const backupFileRef = useRef<HTMLInputElement>(null)
 
   if (!plan || !books) {
-    return <p className="py-10 text-center text-sm text-stone-500">Cargando tu progreso…</p>
+    return <p className="py-10 text-center text-sm text-stone-500">{t('progress.loadingProgress')}</p>
   }
 
   const completed = plan.filter((d) => d.completed)
@@ -105,27 +107,27 @@ export function ProgressView() {
   const stats = [
     {
       Icon: CalendarCheck,
-      label: '% Año Bíblico',
+      label: t('progress.statYear'),
       value: formatPercent(annualPercent),
       hint: `${completed.length} de ${total} días`,
     },
     {
       Icon: Flame,
-      label: 'Racha actual',
-      value: `${streak} ${streak === 1 ? 'día' : 'días'}`,
-      hint: streak > 0 ? 'Sigue así, no rompas la cadena' : 'Completa hoy para empezar',
+      label: t('progress.statStreak'),
+      value: t('status.streakShort', { count: streak }).replace(/^.*?\s(\d+.*)$/, '$1'),
+      hint: streak > 0 ? t('progress.keepChain') : t('progress.startChain'),
     },
     {
       Icon: BookOpen,
-      label: 'Libros · meta anual',
+      label: t('progress.booksGoal'),
       value: `${finishedBooks.length}/${annualGoal}`,
-      hint: `${goalPercent} % de la meta · ${personalBooks.length} en biblioteca`,
+      hint: t('progress.goalHint', { percent: goalPercent, count: personalBooks.length }),
     },
     {
       Icon: Target,
-      label: 'Páginas leídas',
+      label: t('progress.pagesRead'),
       value: String(pagesRead),
-      hint: 'Totales en todos tus libros',
+      hint: t('progress.pagesHint'),
     },
   ]
 
@@ -163,7 +165,7 @@ export function ProgressView() {
       return
     }
     if (!pinValue) {
-      setPinError('Escribe el PIN de administrador.')
+      setPinError(t('progress.pinEmpty'))
       return
     }
     const ok = await verifyAdminPin(pinValue).catch(() => false)
@@ -172,7 +174,7 @@ export function ProgressView() {
       setShowPinEntry(false)
       setPinValue('')
     } else {
-      setPinError('PIN incorrecto.')
+      setPinError(t('progress.pinWrong'))
     }
   }
 
@@ -190,10 +192,10 @@ export function ProgressView() {
     try {
       const bytes = await downloadBackup()
       const kb = Math.round((bytes / 1024) * 10) / 10
-      setBackupStatus(`Respaldo exportado (${kb} KB). Guárdalo en un lugar seguro.`)
+      setBackupStatus(t('progress.exportedOk', { size: kb }))
     } catch {
       setBackupIsError(true)
-      setBackupStatus('No se pudo generar el respaldo.')
+      setBackupStatus(t('progress.exportFail'))
     } finally {
       setBackupBusy(false)
     }
@@ -241,8 +243,8 @@ export function ProgressView() {
   return (
     <div className="space-y-4">
       <div className="px-1 pt-1">
-        <h1 className="font-serif text-3xl font-semibold text-stone-900">Progreso</h1>
-        <p className="mt-1 text-sm text-stone-500">Tu constancia, día tras día.</p>
+        <h1 className="font-serif text-3xl font-semibold text-stone-900">{t('progress.title')}</h1>
+        <p className="mt-1 text-sm text-stone-500">{t('progress.subtitle')}</p>
       </div>
 
       <section className="grid grid-cols-2 gap-3">
@@ -259,14 +261,15 @@ export function ProgressView() {
       {/* Año Bíblico: barra anual + mapa de días */}
       <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 className="font-serif text-lg font-semibold text-stone-900">Año Bíblico</h2>
+          <h2 className="font-serif text-lg font-semibold text-stone-900">{t('progress.yearBible')}</h2>
           <span className="font-serif text-xl font-semibold text-stone-900">
             {formatPercent(annualPercent)}
           </span>
         </div>
         <p className="mt-1 text-sm text-stone-500">
-          {completed.length} de {total} días completados
-          {total === 365 ? ' del año' : ' del plan'}.
+          {total === 365
+            ? t('progress.daysOfYear', { done: completed.length, total })
+            : t('progress.daysOfPlan', { done: completed.length, total })}
         </p>
         <div
           className="mt-3 h-2.5 overflow-hidden rounded-full bg-stone-200"
@@ -274,7 +277,7 @@ export function ProgressView() {
           aria-valuenow={Math.round(annualPercent)}
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-label="Porcentaje del Año Bíblico completado"
+          aria-label={t('progress.daysCompleted', { done: completed.length, total })}
         >
           <div
             className="h-full rounded-full bg-amber-500 transition-all"
@@ -283,7 +286,7 @@ export function ProgressView() {
         </div>
         <div
           className="mt-4 flex flex-wrap gap-1.5"
-          aria-label={`${completed.length} de ${total} días completados`}
+          aria-label={t('progress.daysCompleted', { done: completed.length, total })}
         >
           {plan.map((day) => (
             <span
@@ -299,8 +302,8 @@ export function ProgressView() {
         </div>
         {remainingSeeded > 0 && (
           <p className="mt-4 rounded-2xl bg-[#faf6ee] px-4 py-3 text-sm text-stone-700">
-            Para terminar lo sembrado esta semana, lee unos{' '}
-            <strong className="text-stone-900">{suggestedPerWeek}</strong> días.
+            {t('progress.weekNote', { count: suggestedPerWeek })}{' '}
+            
           </p>
         )}
       </section>
@@ -308,16 +311,16 @@ export function ProgressView() {
       {/* Libros vs meta anual */}
       <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-serif text-lg font-semibold text-stone-900">Libros</h2>
+          <h2 className="font-serif text-lg font-semibold text-stone-900">{t('nav.books')}</h2>
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold tracking-wide text-stone-500 uppercase">
-              Meta anual
+              {t('progress.annualGoal')}
             </span>
             <button
               type="button"
               onClick={() => changeAnnualGoal(annualGoal - 1)}
               disabled={annualGoal <= 1}
-              aria-label="Reducir meta anual de libros"
+              aria-label={t('progress.reduceGoalAria')}
               className="flex h-11 w-11 items-center justify-center rounded-full border border-stone-200 text-stone-700 active:bg-stone-100 disabled:opacity-35"
             >
               <Minus className="h-5 w-5" />
@@ -329,7 +332,7 @@ export function ProgressView() {
               type="button"
               onClick={() => changeAnnualGoal(annualGoal + 1)}
               disabled={annualGoal >= 99}
-              aria-label="Aumentar meta anual de libros"
+              aria-label={t('progress.increaseGoalAria')}
               className="flex h-11 w-11 items-center justify-center rounded-full border border-stone-200 text-stone-700 active:bg-stone-100 disabled:opacity-35"
             >
               <Plus className="h-5 w-5" />
@@ -337,20 +340,26 @@ export function ProgressView() {
           </div>
         </div>
 
-        <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-stone-200" role="progressbar" aria-valuenow={Math.min(goalPercent, 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Libros terminados frente a la meta anual">
+        <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-stone-200" role="progressbar" aria-valuenow={Math.min(goalPercent, 100)} aria-valuemin={0} aria-valuemax={100} aria-label={t('progress.goalHint', { percent: Math.min(goalPercent, 100), count: finishedBooks.length })}>
           <div
             className="h-full rounded-full bg-emerald-600 transition-all"
             style={{ width: `${Math.min(goalPercent, 100)}%` }}
           />
         </div>
         <p className="mt-1.5 text-xs text-stone-400">
-          {finishedBooks.length} terminado{finishedBooks.length === 1 ? '' : 's'} de {annualGoal}{' '}
-          este año ({goalPercent} %) · Las Biblias no cuentan para la meta anual.
+          {t('progress.finishedOfGoal', {
+            done: finishedBooks.length,
+            suffix: t('progress.finishedSuffix', {
+              defaultValue: finishedBooks.length === 1 ? '' : 's',
+            }),
+            goal: annualGoal,
+            percent: goalPercent,
+          })}
         </p>
 
         {books.length === 0 ? (
           <p className="mt-3 text-sm text-stone-500">
-            Todavía no tienes libros. Añade el primero en la pestaña Libros.
+            {t('progress.noBooksYet')}
           </p>
         ) : (
           <ul className="mt-4 space-y-4">
@@ -372,16 +381,16 @@ export function ProgressView() {
                     />
                   </div>
                   <p className="mt-1 text-xs text-stone-400">
-                    {book.currentUnit}/{book.totalUnits} páginas
-                    {book.targetDate ? ` · meta ${formatTargetDate(book.targetDate)}` : ''}
+                    {t('progress.pagesOf', { current: book.currentUnit, total: book.totalUnits })}
+                    {book.targetDate ? ` · ${t('progress.targetMeta', { date: formatTargetDate(book.targetDate) })}` : ''}
                     {(() => {
                       const log = book.id !== undefined ? todayLogByBook.get(book.id) : undefined
                       if (!log || log.creditedDays < 1) return null
                       return (
                         <span className="font-semibold text-emerald-700">
-                          {' · Meta de hoy ✓'}
+                          {` · ${t('progress.todayGoalDone')}`}
                           {log.creditedDays >= 2 &&
-                            ` (+${log.creditedDays - 1} adelantado)`}
+                            ` ${t('progress.advanced', { count: log.creditedDays - 1 })}`}
                         </span>
                       )
                     })()}
@@ -415,12 +424,10 @@ export function ProgressView() {
       <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
         <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-stone-900">
           <ShieldCheck className="h-5 w-5 text-amber-700" />
-          Crear respaldo
+          {t('progress.backupTitle')}
         </h2>
         <p className="mt-1 text-sm leading-relaxed text-stone-500">
-          Exporta un JSON ligero con tu progreso del plan, notas, configuración, tus resaltados
-          de versículos y el progreso de tus libros. Los archivos PDF no se incluyen (son
-          pesados): al restaurarlos, reimporta los PDF y su avance quedará guardado.
+          {t('progress.backupDesc')}
         </p>
 
         <div className="mt-4 space-y-2.5">
@@ -431,7 +438,7 @@ export function ProgressView() {
             className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-[#1A1513] px-4 text-base font-semibold text-white active:bg-stone-800 disabled:opacity-50"
           >
             <Download className="h-6 w-6" />
-            Exportar respaldo (.json)
+            {t('progress.exportBackup')}
           </button>
           <button
             type="button"
@@ -440,7 +447,7 @@ export function ProgressView() {
             className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-stone-200 px-4 text-base font-semibold text-stone-800 active:bg-stone-100 disabled:opacity-50"
           >
             <FileUp className="h-6 w-6" />
-            Importar respaldo (.json)
+            {t('progress.importBackup')}
           </button>
           <input
             ref={backupFileRef}
@@ -468,8 +475,12 @@ export function ProgressView() {
         {pendingBackup && (
           <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
             <p className="text-sm leading-relaxed text-amber-900">
-              Restaurar este respaldo <strong>reemplazará</strong> tu progreso actual ({pendingBackup.biblePlan.length} días ·{' '}
-              {pendingBackup.books.length} libros · {pendingBackup.bibleHighlights?.length ?? 0} resaltados del {new Date(pendingBackup.exportedAt).toLocaleDateString('es-ES')}). Esta acción no se puede deshacer.
+              {t('progress.restoreText', {
+                days: pendingBackup.biblePlan.length,
+                books: pendingBackup.books.length,
+                highlights: pendingBackup.bibleHighlights?.length ?? 0,
+                date: new Date(pendingBackup.exportedAt).toLocaleDateString(),
+              })}
             </p>
             <div className="mt-3 flex gap-2">
               <button
@@ -478,7 +489,7 @@ export function ProgressView() {
                 onClick={() => void handleRestore()}
                 className="min-h-11 flex-1 rounded-xl bg-[#1A1513] px-4 text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-50"
               >
-                Sí, restaurar respaldo
+                {t('common.restore')}
               </button>
               <button
                 type="button"
@@ -489,7 +500,7 @@ export function ProgressView() {
                 }}
                 className="min-h-11 rounded-xl border border-amber-300 px-4 text-sm font-semibold text-amber-900 active:bg-amber-100"
               >
-                Cancelar
+                {t('common.cancel')}
               </button>
             </div>
           </div>
@@ -503,7 +514,7 @@ export function ProgressView() {
       <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
         <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-stone-900">
           <ShieldCheck className="h-5 w-5 text-amber-700" />
-          Acerca de / Ajustes
+          {t('progress.settingsTitle')}
         </h2>
 
         <p className="mt-3">
@@ -511,7 +522,7 @@ export function ProgressView() {
             onClick={handleVersionTap}
             className="cursor-default font-serif text-lg font-semibold text-stone-900 select-none"
           >
-            Hakham v1.0
+            {t('progress.versionLabel')}
           </span>
         </p>
         <button
@@ -519,13 +530,12 @@ export function ProgressView() {
           onClick={() => void updateSettings({ onboardingCompleted: false })}
           className="mt-1.5 text-sm font-medium text-stone-500 underline underline-offset-4 active:text-stone-800"
         >
-          Ver recorrido inicial
+          {t('progress.viewTour')}
         </button>
 
         {isAdmin && (
           <p className="mt-2 text-[11px] leading-relaxed text-stone-400">
-            En modo administrador tienes acceso a la bandeja de recomendaciones, al respaldo y
-            a las herramientas de Biblias y planes.
+            {t('progress.adminNote')}
           </p>
         )}
 
@@ -537,7 +547,7 @@ export function ProgressView() {
                   htmlFor="admin-pin"
                   className="text-xs font-semibold tracking-wide text-stone-500 uppercase"
                 >
-                  Código
+                  {t('progress.pinLabel')}
                 </label>
                 <input
                   id="admin-pin"
@@ -561,7 +571,7 @@ export function ProgressView() {
                   className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#1A1513] px-4 text-sm font-semibold text-white active:bg-stone-800 disabled:opacity-40"
                 >
                   <Lock className="h-4 w-4" />
-                  Activar
+                  {t('progress.activate')}
                 </button>
                 <button
                   type="button"
@@ -571,7 +581,7 @@ export function ProgressView() {
                   }}
                   className="min-h-11 rounded-xl border border-stone-200 px-4 text-sm font-semibold text-stone-600 active:bg-stone-100"
                 >
-                  Cancelar
+                  {t('common.cancel')}
                 </button>
               </div>
             </div>
@@ -579,14 +589,14 @@ export function ProgressView() {
         ) : (
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-amber-500 px-3 py-1.5 text-[11px] font-bold tracking-widest text-stone-900">
-              ADMIN · SOLO ESTA SESIÓN
+              {t('progress.adminBadge')}
             </span>
             <button
               type="button"
               onClick={handleExitAdmin}
               className="min-h-11 rounded-xl border border-red-200 bg-red-50 px-4 text-sm font-semibold text-red-700 active:bg-red-100"
             >
-              Salir de modo administrador
+              {t('progress.exitAdmin')}
             </button>
           </div>
         )}

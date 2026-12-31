@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { createPortal } from 'react-dom'
 import {
   Bookmark,
@@ -26,6 +27,7 @@ import {
   type MeetingWindow,
 } from '../services/prayerMeeting'
 import { useBodyScrollLock, useEscapeKey } from '../lib/modalHooks'
+import { formatDateTime } from '../i18n/format'
 import { LevelStatusCard } from './LevelStatusCard'
 import { ActiveChallengeCard } from './ActiveChallengeCard'
 import { VerseShareModal } from './VerseShareModal'
@@ -34,6 +36,7 @@ const SLIDE_COUNT = 4
 const AUTOROTATE_MS = 6500
 
 function VerseSlide({ onOverlayChange }: { onOverlayChange: (open: boolean) => void }) {
+  const { t } = useTranslation()
   const [verse, setVerse] = useState<DailyVerseResolved | null>(null)
   const [expanded, setExpanded] = useState(false)
   const [reflectOpen, setReflectOpen] = useState(false)
@@ -118,7 +121,7 @@ function VerseSlide({ onOverlayChange }: { onOverlayChange: (open: boolean) => v
       <div className="min-h-0">
         <div className="flex items-center justify-between gap-2">
           <p className="text-[11px] font-bold tracking-widest text-[#C59827] uppercase">
-            Versículo del día
+            {t('verse.label')}
           </p>
           {verse && (
             <span className="rounded-full bg-[#1A1513]/5 px-2 py-0.5 text-[10px] font-bold text-stone-600">
@@ -147,7 +150,7 @@ function VerseSlide({ onOverlayChange }: { onOverlayChange: (open: boolean) => v
             </p>
           </>
         ) : (
-          <p className="mt-2 text-sm text-stone-500">Cargando el versículo…</p>
+          <p className="mt-2 text-sm text-stone-500">{t('verse.loading')}</p>
         )}
       </div>
 
@@ -164,7 +167,7 @@ function VerseSlide({ onOverlayChange }: { onOverlayChange: (open: boolean) => v
           } disabled:opacity-40`}
         >
           {saved ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
-          {saved ? 'Guardado' : 'Guardar'}
+          {saved ? t('verse.saved') : t('verse.save')}
         </button>
         <button
           type="button"
@@ -173,7 +176,7 @@ function VerseSlide({ onOverlayChange }: { onOverlayChange: (open: boolean) => v
           className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-[#1A1513]/70 px-3 text-sm font-bold text-[#1A1513] active:bg-[#1A1513]/5 disabled:opacity-40"
         >
           <NotebookPen className="h-4 w-4" />
-          Reflexionar
+          {t('verse.reflect')}
         </button>
         <button
           type="button"
@@ -197,7 +200,7 @@ function VerseSlide({ onOverlayChange }: { onOverlayChange: (open: boolean) => v
             }}
             role="dialog"
             aria-modal="true"
-            aria-label="Reflexionar"
+            aria-label={t('verse.reflect')}
             onClick={() => setReflectOpen(false)}
             onTouchStart={(e) => e.stopPropagation()}
             onTouchEnd={(e) => e.stopPropagation()}
@@ -210,11 +213,11 @@ function VerseSlide({ onOverlayChange }: { onOverlayChange: (open: boolean) => v
               onPointerDown={(e) => e.stopPropagation()}
             >
             <div className="flex items-center justify-between">
-              <h3 className="font-serif text-lg font-semibold text-stone-900">Reflexionar</h3>
+              <h3 className="font-serif text-lg font-semibold text-stone-900">{t('verse.reflectTitle')}</h3>
               <button
                 type="button"
                 onClick={() => setReflectOpen(false)}
-                aria-label="Cerrar reflexión"
+                aria-label={t('verse.closeReflect')}
                 className="flex h-10 w-10 items-center justify-center rounded-full text-stone-500 active:bg-stone-100"
               >
                 <X className="h-5 w-5" />
@@ -230,7 +233,7 @@ function VerseSlide({ onOverlayChange }: { onOverlayChange: (open: boolean) => v
                   htmlFor="verse-reflection"
                   className="text-xs font-semibold tracking-wide text-stone-500 uppercase"
                 >
-                  Tu reflexión
+                  {t('verse.yourReflection')}
                 </label>
                 <span className="text-xs text-stone-400 tabular-nums">
                   {reflectText.length}/1000
@@ -251,7 +254,7 @@ function VerseSlide({ onOverlayChange }: { onOverlayChange: (open: boolean) => v
               onClick={() => void saveReflection()}
               className="mt-4 flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-[#1A1513] px-4 text-base font-semibold text-white active:bg-stone-800"
             >
-              Guardar
+              {t('common.save')}
             </button>
             </div>
           </div>,
@@ -274,6 +277,7 @@ function VerseSlide({ onOverlayChange }: { onOverlayChange: (open: boolean) => v
 }
 
 function PrayerSlide() {
+  const { t } = useTranslation()
   const [meeting, setMeeting] = useState<MeetingWindow>(() =>
     computeMeetingWindow(getCachedMeeting()),
   )
@@ -310,21 +314,15 @@ function PrayerSlide() {
       <div>
         <h3 className="flex items-center gap-1.5 font-serif text-lg font-semibold text-[#F9F6F0]">
           <HeartHandshake className="h-4 w-4 text-[#E99313]" />
-          Oración
+          {t('carousel.prayer')}
         </h3>
         {meeting.showMeetingCard && meeting.startsAt ? (
           <div className="mt-2">
             <p className="text-xs font-bold tracking-wide text-[#E99313] uppercase">
-              Reunión mensual
+              {t('meeting.title')}
             </p>
             <p className="mt-0.5 text-sm text-stone-200">
-              {new Date(meeting.startsAt).toLocaleString('es-ES', {
-                weekday: 'long',
-                day: 'numeric',
-                month: 'long',
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
+              {formatDateTime(new Date(meeting.startsAt))}
             </p>
             {meeting.meetUrl && (
               <a
@@ -334,12 +332,12 @@ function PrayerSlide() {
                 className="mt-2.5 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#E99313] px-3 text-sm font-bold text-[#16221E] active:opacity-85"
               >
                 <Video className="h-4 w-4" />
-                Unirse por Google Meet
+                {t('meeting.join')}
               </a>
             )}
           </div>
         ) : (
-          <p className="mt-1 text-xs text-stone-400">Reunión mensual</p>
+          <p className="mt-1 text-xs text-stone-400">{t('meeting.title')}</p>
         )}
       </div>
 
@@ -350,11 +348,11 @@ function PrayerSlide() {
           className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#E99313] px-3 text-sm font-bold text-[#16221E] active:opacity-85"
         >
           <Send className="h-4 w-4" />
-          Enviar pedido
+          {t('prayer.sendRequest')}
         </button>
         {pendingCount !== undefined && pendingCount > 0 && (
           <span className="rounded-full bg-white/10 px-2.5 py-1.5 text-xs font-bold text-stone-100">
-            {pendingCount} pendiente{pendingCount === 1 ? '' : 's'}
+            {t('prayer.pendingShort', { count: pendingCount })}
           </span>
         )}
       </div>
@@ -370,6 +368,7 @@ interface HomeCarouselProps {
 
 /** Carrusel de Home: estatus, challenge, versículo del día y oración. */
 export function HomeCarousel({ onGuide, externalPaused = false }: HomeCarouselProps) {
+  const { t } = useTranslation()
   const [index, setIndex] = useState(0)
   const [hoverPaused, setHoverPaused] = useState(false)
   const [focusPaused, setFocusPaused] = useState(false)
@@ -410,7 +409,7 @@ export function HomeCarousel({ onGuide, externalPaused = false }: HomeCarouselPr
   const slides: Array<{ key: string; label: string; node: React.ReactNode; style: React.CSSProperties }> = [
     {
       key: 'estatus',
-      label: 'Mi estatus',
+      label: t('carousel.status'),
       node: (
         <LevelStatusCard
           variant="carousel"
@@ -425,19 +424,19 @@ export function HomeCarousel({ onGuide, externalPaused = false }: HomeCarouselPr
     },
     {
       key: 'challenge',
-      label: 'Challenge',
+      label: t('challenge.title'),
       node: <ActiveChallengeCard variant="carousel" onOverlayOpen={setOverlayOpen} />,
       style: { background: 'linear-gradient(135deg, #2D2117 0%, #3E2D1F 100%)' },
     },
     {
       key: 'versiculo',
-      label: 'Versículo del día',
+      label: t('verse.label'),
       node: <VerseSlide onOverlayChange={setOverlayOpen} />,
       style: { backgroundColor: '#F6F1E7' },
     },
     {
       key: 'oracion',
-      label: 'Oración',
+      label: t('carousel.prayer'),
       node: <PrayerSlide />,
       style: { backgroundColor: '#16221E' },
     },
@@ -447,7 +446,7 @@ export function HomeCarousel({ onGuide, externalPaused = false }: HomeCarouselPr
     <section
       role="region"
       aria-roledescription="carousel"
-      aria-label="Destacados de Home"
+      aria-label={t('carousel.label')}
       onMouseEnter={() => setHoverPaused(true)}
       onMouseLeave={() => setHoverPaused(false)}
       onFocus={() => setFocusPaused(true)}
@@ -479,7 +478,7 @@ export function HomeCarousel({ onGuide, externalPaused = false }: HomeCarouselPr
               key={slide.key}
               role="group"
               aria-roledescription="slide"
-              aria-label={`${i + 1} de ${SLIDE_COUNT}: ${slide.label}`}
+              aria-label={t('carousel.slideOf', { current: i + 1, total: SLIDE_COUNT, label: slide.label })}
               aria-hidden={i !== index}
               inert={i !== index}
               className="h-full min-w-full"
@@ -493,7 +492,7 @@ export function HomeCarousel({ onGuide, externalPaused = false }: HomeCarouselPr
         <button
           type="button"
           onClick={() => goTo(index - 1)}
-          aria-label="Anterior"
+          aria-label={t('carousel.previous')}
           className="absolute top-1/2 left-2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/25 text-white backdrop-blur active:bg-black/40"
         >
           <ChevronLeft className="h-5 w-5" />
@@ -501,7 +500,7 @@ export function HomeCarousel({ onGuide, externalPaused = false }: HomeCarouselPr
         <button
           type="button"
           onClick={() => goTo(index + 1)}
-          aria-label="Siguiente"
+          aria-label={t('carousel.next')}
           className="absolute top-1/2 right-2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/25 text-white backdrop-blur active:bg-black/40"
         >
           <ChevronRight className="h-5 w-5" />
@@ -514,7 +513,7 @@ export function HomeCarousel({ onGuide, externalPaused = false }: HomeCarouselPr
             key={slide.key}
             type="button"
             onClick={() => goTo(i)}
-            aria-label={`Ir a ${slide.label}`}
+            aria-label={t('carousel.goTo', { label: slide.label })}
             aria-current={i === index ? 'true' : undefined}
             className={`h-2.5 rounded-full transition-all ${
               i === index ? 'w-6 bg-[#C59827]' : 'w-2.5 bg-stone-300 active:bg-stone-400'

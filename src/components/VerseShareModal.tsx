@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { createPortal } from 'react-dom'
 import { Check, Download, Link2, Share2, X } from 'lucide-react'
 import {
@@ -13,6 +14,14 @@ import {
 import { loadLevelCardLogo } from '../lib/levelCard'
 import { copyTextWithFallback, useBodyScrollLock, useEscapeKey } from '../lib/modalHooks'
 
+const BG_LABEL_KEYS: Record<string, string> = {
+  espresso: 'share.bgEspresso',
+  crema: 'share.bgCrema',
+  negro: 'share.bgNegro',
+  sepia: 'share.bgSepia',
+  oro: 'share.bgOro',
+}
+
 interface VerseShareModalProps {
   data: VerseCardData
   onClose: () => void
@@ -21,6 +30,7 @@ interface VerseShareModalProps {
 
 /** Vista previa y envío de la tarjeta PNG del versículo (portal a body). */
 export function VerseShareModal({ data, onClose, onShareStateChange }: VerseShareModalProps) {
+  const { t } = useTranslation()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [bg, setBg] = useState<VerseCardBgKey>('espresso')
   const [format, setFormat] = useState<VerseCardFormat>('square')
@@ -61,7 +71,7 @@ export function VerseShareModal({ data, onClose, onShareStateChange }: VerseShar
     setNotice(null)
     const result = await shareVerseCard(data, { bg, format }).catch(() => 'failed' as const)
     setBusy(false)
-    if (result === 'failed') setNotice('No se pudo generar la tarjeta.')
+    if (result === 'failed') setNotice(t('share.generateFailed'))
     else onClose()
   }
 
@@ -81,7 +91,7 @@ export function VerseShareModal({ data, onClose, onShareStateChange }: VerseShar
       window.setTimeout(() => URL.revokeObjectURL(url), 4000)
       onClose()
     } catch {
-      setNotice('No se pudo descargar la tarjeta.')
+      setNotice(t('share.downloadFailed'))
     } finally {
       setBusy(false)
     }
@@ -94,7 +104,7 @@ export function VerseShareModal({ data, onClose, onShareStateChange }: VerseShar
       setCopied(true)
       window.setTimeout(() => setCopied(false), 2000)
     } else {
-      setNotice('No se pudo copiar el texto.')
+      setNotice(t('share.copyFailed'))
     }
   }
 
@@ -107,7 +117,7 @@ export function VerseShareModal({ data, onClose, onShareStateChange }: VerseShar
       }}
       role="dialog"
       aria-modal="true"
-      aria-label="Compartir versículo"
+      aria-label={t('share.shareVerseTitle')}
       onClick={onClose}
       onTouchStart={(e) => e.stopPropagation()}
       onTouchEnd={(e) => e.stopPropagation()}
@@ -120,7 +130,7 @@ export function VerseShareModal({ data, onClose, onShareStateChange }: VerseShar
         onPointerDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h2 className="font-serif text-lg font-semibold text-stone-900">Compartir versículo</h2>
+          <h2 className="font-serif text-lg font-semibold text-stone-900">{t('share.shareVerseTitle')}</h2>
           <button
             type="button"
             onClick={onClose}
@@ -140,12 +150,12 @@ export function VerseShareModal({ data, onClose, onShareStateChange }: VerseShar
         </div>
 
         <div className="mt-4 space-y-2">
-          <div className="flex flex-wrap gap-1.5" aria-label="Fondo de la tarjeta">
+          <div className="flex flex-wrap gap-1.5" aria-label={t('share.backgroundAria')}>
             {VERSE_CARD_BGS.map((def) => (
               <button
                 key={def.key}
                 type="button"
-                aria-label={def.label}
+                aria-label={t(BG_LABEL_KEYS[def.key] ?? 'share.bgEspresso')}
                 aria-pressed={bg === def.key}
                 onClick={() => setBg(def.key)}
                 className={chip(bg === def.key)}
@@ -155,18 +165,18 @@ export function VerseShareModal({ data, onClose, onShareStateChange }: VerseShar
                   className="h-3 w-3 rounded-full border border-black/15"
                   style={{ backgroundColor: def.swatch }}
                 />
-                {def.label}
+                {t(BG_LABEL_KEYS[def.key] ?? 'share.bgEspresso')}
               </button>
             ))}
           </div>
-          <div className="flex gap-1.5" aria-label="Formato de la tarjeta">
+          <div className="flex gap-1.5" aria-label={t('share.formatAria')}>
             <button
               type="button"
               aria-pressed={format === 'square'}
               onClick={() => setFormat('square')}
               className={chip(format === 'square')}
             >
-              Cuadrado (1:1)
+              {t('share.square')}
             </button>
             <button
               type="button"
@@ -174,7 +184,7 @@ export function VerseShareModal({ data, onClose, onShareStateChange }: VerseShar
               onClick={() => setFormat('story')}
               className={chip(format === 'story')}
             >
-              Historia (9:16)
+              {t('share.story')}
             </button>
           </div>
         </div>
@@ -192,7 +202,7 @@ export function VerseShareModal({ data, onClose, onShareStateChange }: VerseShar
           className="mt-4 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-[#1A1513] px-4 text-base font-semibold text-white active:bg-stone-800 disabled:opacity-40"
         >
           <Share2 className="h-5 w-5" />
-          {busy ? 'Generando…' : 'Compartir'}
+          {busy ? t('share.generating') : t('common.share')}
         </button>
         <div className="mt-2 flex gap-2">
           <button
@@ -202,7 +212,7 @@ export function VerseShareModal({ data, onClose, onShareStateChange }: VerseShar
             className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-stone-200 text-sm font-semibold text-stone-700 active:bg-stone-100 disabled:opacity-40"
           >
             <Download className="h-4 w-4" />
-            Descargar
+            {t('common.download')}
           </button>
           <button
             type="button"
@@ -210,7 +220,7 @@ export function VerseShareModal({ data, onClose, onShareStateChange }: VerseShar
             className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-stone-200 text-sm font-semibold text-stone-700 active:bg-stone-100"
           >
             {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Link2 className="h-4 w-4" />}
-            {copied ? 'Copiado' : 'Copiar texto'}
+            {copied ? t('share.copied') : t('common.copyText')}
           </button>
         </div>
       </div>

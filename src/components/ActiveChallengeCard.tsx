@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { createPortal } from 'react-dom'
 import { Check, ChevronDown, ChevronUp, Flag, Share2, Undo2, X } from 'lucide-react'
 import { useBodyScrollLock, useEscapeKey } from '../lib/modalHooks'
@@ -7,16 +8,12 @@ import { useLiveQuery } from '../hooks/useLiveQuery'
 import { CHALLENGES_2027, activeChallengeForDate } from '../data/challenges2027'
 import { todayLocalISO } from '../lib/dates'
 import { awardChallenge } from '../services/rewards'
+import { formatDayMonth } from '../i18n/format'
 import { levelForPoints } from '../data/levels'
 import { ChallengeShareModal } from './ChallengeShareModal'
 
 function formatRange(start: string, end: string): string {
-  const fmt = (iso: string) =>
-    new Date(`${iso}T12:00:00`).toLocaleDateString('es-ES', {
-      day: 'numeric',
-      month: 'short',
-    })
-  return `${fmt(start)} – ${fmt(end)}`
+  return `${formatDayMonth(start)} – ${formatDayMonth(end)}`
 }
 
 interface ActiveChallengeCardProps {
@@ -26,6 +23,7 @@ interface ActiveChallengeCardProps {
 
 /** Reto quincenal activo + lista de los 26 (reutilizable en Home). */
 export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveChallengeCardProps) {
+  const { t } = useTranslation()
   const progressRows = useLiveQuery(() => hakhamDB.challengeProgress.toArray(), [])
   const [showAll, setShowAll] = useState(false)
   const [showSheet, setShowSheet] = useState(false)
@@ -44,7 +42,7 @@ export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveC
   if (progressRows === undefined) {
     return (
       <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
-        <p className="py-4 text-center text-sm text-stone-500">Cargando tu reto…</p>
+        <p className="py-4 text-center text-sm text-stone-500">{t('challenge.loading')}</p>
       </section>
     )
   }
@@ -54,6 +52,8 @@ export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveC
   const row = progressById.get(challenge.id)
   const completedSteps = Math.min(row?.completedSteps ?? 0, challenge.targetCount)
   const completed = (row?.completedAt ?? null) !== null || completedSteps >= challenge.targetCount
+  const challengeName = t(`challenge.items.${challenge.id}.title`)
+  const challengeDescription = t(`challenge.items.${challenge.id}.description`)
 
   const registerStep = async () => {
     if (completed) return
@@ -74,7 +74,7 @@ export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveC
     })
     if (done) {
       await awardChallenge(challenge.id).catch(() => undefined)
-      setNotice('Completado · +150 pts')
+      setNotice(t('challenge.completedPoints'))
     } else {
       setNotice(null)
     }
@@ -98,13 +98,13 @@ export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveC
   ).level
   const defaultShareMessage =
     challenge.share || completed
-      ? 'Estoy muy contento de haber logrado compartir la palabra con varios amigos. Estoy sumamente agradecido por las bendiciones adquiridas.'
-      : `Estoy avanzando en el reto “${challenge.name}” (${completedSteps}/${challenge.targetCount} pasos). ¡Seguimos firmes!`
+      ? t(`challenge.items.${challenge.id}.defaultShareMessage`)
+      : t('challenge.defaultProgressMessage', { name: challengeName, done: completedSteps, total: challenge.targetCount })
   const shareModal = showShare ? (
     <ChallengeShareModal
       data={{
         challengeId: challenge.id,
-        challengeName: challenge.name,
+        challengeName: t(`challenge.items.${challenge.id}.title`),
         completedSteps,
         targetCount: challenge.targetCount,
         completed,
@@ -140,7 +140,7 @@ export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveC
             </span>
             <span className="shrink-0 text-xs text-stone-500">
               {done
-                ? 'Completado'
+                ? t('challenge.completedPoints').split(' ·')[0]
                 : `${Math.min(r?.completedSteps ?? 0, c.targetCount)}/${c.targetCount}`}
             </span>
           </li>
@@ -160,17 +160,17 @@ export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveC
             </h3>
             <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-bold text-[#EAD9B8]">
               {challenge.id} / 26
-              {upcoming ? ' · Inicia 1 ene' : ''}
+              {upcoming ? ` · ${t('challenge.startsJan1')}` : ''}
             </span>
           </div>
           <p className="mt-1 text-[11px] font-semibold tracking-wide text-[#C59827] uppercase">
             {formatRange(challenge.start, challenge.end)}
           </p>
           <h4 className="mt-0.5 truncate font-serif text-xl leading-tight font-semibold text-[#F9F6F0]">
-            {challenge.name}
+            {challengeName}
           </h4>
           <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-stone-300">
-            {challenge.description}
+            {challengeDescription}
           </p>
         </div>
 
@@ -178,23 +178,22 @@ export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveC
           <div className="flex items-center justify-between text-xs text-stone-200">
             {completed ? (
               <span className="flex items-center gap-1 font-semibold text-emerald-300">
-                <Check className="h-3.5 w-3.5" /> Completado · +150 pts
+                <Check className="h-3.5 w-3.5" /> {t('challenge.completedPoints')}
               </span>
             ) : (
               <span>
-                <strong className="text-white">{completedSteps}</strong> / {challenge.targetCount}{' '}
-                pasos
+                {t('challenge.steps', { done: completedSteps, total: challenge.targetCount })}
               </span>
             )}
             {challenge.share && (
               <button
                 type="button"
                 onClick={() => void shareChallenge()}
-                aria-label="Compartir reto"
+                aria-label={t('challenge.shareAria')}
                 className="flex min-h-9 items-center gap-1 rounded-lg bg-white/10 px-2.5 font-semibold text-stone-100 active:bg-white/20"
               >
                 <Share2 className="h-3.5 w-3.5" />
-                Compartir
+                {t('challenge.share')}
               </button>
             )}
           </div>
@@ -204,7 +203,7 @@ export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveC
             aria-valuenow={completedSteps}
             aria-valuemin={0}
             aria-valuemax={challenge.targetCount}
-            aria-label={`Progreso del reto ${challenge.name}`}
+            aria-label={t('challenge.progressAria', { name: challengeName })}
           >
             <div
               className="h-full rounded-full bg-[#C59827] transition-all"
@@ -220,13 +219,13 @@ export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveC
                   className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#C59827] px-3 text-sm font-bold text-[#1A1513] active:opacity-85"
                 >
                   <Check className="h-4 w-4" />
-                  Registrar avance
+                  {t('challenge.register')}
                 </button>
                 {completedSteps > 0 && (
                   <button
                     type="button"
                     onClick={() => void undoStep()}
-                    aria-label="Deshacer último paso"
+                    aria-label={t('challenge.undoAria')}
                     className="flex min-h-11 w-11 items-center justify-center rounded-xl border border-white/25 text-stone-100 active:bg-white/10"
                   >
                     <Undo2 className="h-4 w-4" />
@@ -236,7 +235,7 @@ export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveC
             ) : (
               <span className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600/25 text-sm font-bold text-emerald-200">
                 <Check className="h-4 w-4" />
-                Completado · +150 pts
+                {t('challenge.completedPoints')}
               </span>
             )}
             <button
@@ -244,7 +243,7 @@ export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveC
               onClick={() => setShowSheet(true)}
               className="flex min-h-11 items-center rounded-xl border border-white/25 px-3 text-sm font-semibold text-stone-100 active:bg-white/10"
             >
-              Ver retos
+              {t('challenge.viewShort')}
             </button>
           </div>
           {notice && (
@@ -278,12 +277,12 @@ export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveC
               >
               <div className="flex items-center justify-between">
                 <h3 className="font-serif text-lg font-semibold text-stone-900">
-                  Ver los 26 retos
+                  {t('challenge.listTitle')}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setShowSheet(false)}
-                  aria-label="Cerrar retos"
+                  aria-label={t('challenge.closeListAria')}
                   className="flex h-10 w-10 items-center justify-center rounded-full text-stone-500 active:bg-stone-100"
                 >
                   <X className="h-5 w-5" />
@@ -313,22 +312,21 @@ export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveC
 
       <p className="mt-2 text-xs font-semibold tracking-wide text-stone-500 uppercase">
         {formatRange(challenge.start, challenge.end)}
-        {upcoming ? ' · Inicia 1 ene' : ''}
+        {upcoming ? ` · ${t('challenge.startsJan1')}` : ''}
       </p>
       <h3 className="mt-1 font-serif text-xl leading-snug font-semibold text-stone-900">
-        {challenge.name}
+        {challengeName}
       </h3>
-      <p className="mt-1 text-sm leading-relaxed text-stone-600">{challenge.description}</p>
+      <p className="mt-1 text-sm leading-relaxed text-stone-600">{challengeDescription}</p>
 
       <div className="mt-3 flex items-center justify-between text-sm">
         {completed ? (
           <span className="flex items-center gap-1.5 font-semibold text-emerald-700">
-            <Check className="h-4 w-4" /> Completado · +150 pts
+            <Check className="h-4 w-4" /> {t('challenge.completedPoints')}
           </span>
         ) : (
           <span className="text-stone-600">
-            <strong className="text-stone-900">{completedSteps}</strong> / {challenge.targetCount}{' '}
-            pasos
+            {t('challenge.steps', { done: completedSteps, total: challenge.targetCount })}
           </span>
         )}
         {challenge.share && (
@@ -338,7 +336,7 @@ export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveC
             className="flex min-h-11 items-center gap-1.5 rounded-xl border border-stone-200 px-3 text-sm font-semibold text-stone-700 active:bg-stone-100"
           >
             <Share2 className="h-4 w-4" />
-            Compartir
+            {t('challenge.share')}
           </button>
         )}
       </div>
@@ -349,7 +347,7 @@ export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveC
         aria-valuenow={completedSteps}
         aria-valuemin={0}
         aria-valuemax={challenge.targetCount}
-        aria-label={`Progreso del reto ${challenge.name}`}
+        aria-label={t('challenge.progressAria', { name: challengeName })}
       >
         <div
           className="h-full rounded-full bg-[#E99313] transition-all"
@@ -365,13 +363,13 @@ export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveC
             className="flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[#1A1513] px-4 text-base font-semibold text-white active:bg-stone-800"
           >
             <Check className="h-5 w-5" />
-            Registrar avance
+            {t('challenge.register')}
           </button>
           {completedSteps > 0 && (
             <button
               type="button"
               onClick={() => void undoStep()}
-              aria-label="Deshacer último paso"
+              aria-label={t('challenge.undoAria')}
               className="flex min-h-[52px] w-14 items-center justify-center rounded-2xl border-2 border-stone-200 text-stone-700 active:bg-stone-100"
             >
               <Undo2 className="h-5 w-5" />
@@ -392,7 +390,7 @@ export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveC
         aria-expanded={showAll}
         className="mt-4 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-stone-200 text-sm font-semibold text-stone-700 active:bg-stone-100"
       >
-        {showAll ? 'Ocultar retos' : 'Ver los 26 retos'}
+        {showAll ? t('challenge.hideAll') : t('challenge.viewAll')}
         {showAll ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
       </button>
 

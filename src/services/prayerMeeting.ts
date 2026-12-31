@@ -3,6 +3,8 @@
  * para que la tarjeta y el recordatorio sigan funcionando offline.
  */
 
+import i18n from '../i18n'
+
 export const MEETING_REMINDER_MESSAGE =
   'Se acerca nuestro momento más especial de este mes: nuestro espacio de oración por Google Meet. ¡No puedes perdértelo!'
 
@@ -140,12 +142,12 @@ export async function maybeNotifyMeeting(): Promise<void> {
     const registration = await navigator.serviceWorker?.ready
     if (registration) {
       await registration.showNotification('Hakham · Reunión mensual', {
-        body: MEETING_REMINDER_MESSAGE,
+        body: i18n.t('meeting.reminder'),
         icon: '/icons/icon-192.png',
         tag: 'hakham-meeting',
       })
     } else {
-      new Notification('Hakham · Reunión mensual', { body: MEETING_REMINDER_MESSAGE })
+      new Notification('Hakham · Reunión mensual', { body: i18n.t('meeting.reminder') })
     }
     try {
       localStorage.setItem(NOTIFIED_KEY, meeting.startsAt)
