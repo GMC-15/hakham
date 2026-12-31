@@ -124,11 +124,12 @@ export function Header({ onGoHome }: HeaderProps) {
                   type="button"
                   aria-hidden
                   tabIndex={-1}
-                  className="fixed inset-0 z-40 cursor-default bg-transparent"
+                  className="fixed inset-0 z-[70] cursor-default bg-transparent"
                   onClick={() => setOpen(false)}
                 />
                 <div
-                  className="absolute top-[calc(100%+8px)] right-0 z-50 max-h-[calc(100dvh-6rem)] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-3xl bg-white p-4 text-stone-900 shadow-2xl"
+                  className="fixed top-[calc(env(safe-area-inset-top,0px)+4.25rem)] right-4 z-[80] max-h-[85dvh] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-3xl bg-white p-4 text-stone-900 shadow-2xl"
+                  style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 20px)' }}
                   role="dialog"
                   aria-label="Recordatorios de lectura"
                 >
@@ -198,13 +199,6 @@ export function Header({ onGoHome }: HeaderProps) {
                       />
                     </span>
                   </button>
-
-                  <p className="mt-1.5 text-[11px] leading-relaxed text-stone-500">
-                    Si pasas 2 o más días sin abrir la app o sin leer la Biblia, te avisaremos
-                    (máx. 1 vez al día). Sin servidor: el aviso dentro de la app siempre
-                    funciona; las notificaciones con la app cerrada dependen del navegador y del
-                    sistema (iOS/Android pueden limitar las PWA en segundo plano).
-                  </p>
 
                   {statusMsg && (
                     <p className="mt-2.5 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">

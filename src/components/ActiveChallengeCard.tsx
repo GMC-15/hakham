@@ -7,6 +7,8 @@ import { useLiveQuery } from '../hooks/useLiveQuery'
 import { CHALLENGES_2027, activeChallengeForDate } from '../data/challenges2027'
 import { todayLocalISO } from '../lib/dates'
 import { awardChallenge } from '../services/rewards'
+import { levelForPoints } from '../data/levels'
+import { ChallengeShareModal } from './ChallengeShareModal'
 
 function formatRange(start: string, end: string): string {
   const fmt = (iso: string) =>
@@ -27,12 +29,14 @@ export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveC
   const progressRows = useLiveQuery(() => hakhamDB.challengeProgress.toArray(), [])
   const [showAll, setShowAll] = useState(false)
   const [showSheet, setShowSheet] = useState(false)
+  const [showShare, setShowShare] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const rewardEvents = useLiveQuery(() => hakhamDB.rewardEvents.toArray(), [])
 
   useEffect(() => {
-    onOverlayOpen?.(showSheet)
+    onOverlayOpen?.(showSheet || showShare)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showSheet])
+  }, [showSheet, showShare])
 
   useBodyScrollLock(showSheet)
   useEscapeKey(showSheet, () => setShowSheet(false))
@@ -87,23 +91,29 @@ export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveC
     setNotice(null)
   }
 
-  const shareChallenge = async () => {
-    const text = `${challenge.name} · Challenge ${challenge.id}/26 en Hakham (hakham.vercel.app)`
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: 'Hakham · Challenge', text })
-        return
-      }
-      throw new Error('no-share')
-    } catch {
-      try {
-        await navigator.clipboard.writeText(text)
-        setNotice('Copiado.')
-      } catch {
-        setNotice('No se pudo compartir.')
-      }
-    }
-  }
+  const shareChallenge = () => setShowShare(true)
+
+  const shareLevel = levelForPoints(
+    (rewardEvents ?? []).reduce((sum, e) => sum + e.points, 0),
+  ).level
+  const defaultShareMessage =
+    challenge.share || completed
+      ? 'Estoy muy contento de haber logrado compartir la palabra con varios amigos. Estoy sumamente agradecido por las bendiciones adquiridas.'
+      : `Estoy avanzando en el reto “${challenge.name}” (${completedSteps}/${challenge.targetCount} pasos). ¡Seguimos firmes!`
+  const shareModal = showShare ? (
+    <ChallengeShareModal
+      data={{
+        challengeId: challenge.id,
+        challengeName: challenge.name,
+        completedSteps,
+        targetCount: challenge.targetCount,
+        completed,
+        level: shareLevel,
+      }}
+      initialMessage={defaultShareMessage}
+      onClose={() => setShowShare(false)}
+    />
+  ) : null
 
   const challengeList = (
     <ul className="divide-y divide-stone-100">
@@ -284,6 +294,7 @@ export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveC
             </div>,
             document.body,
           )}
+        {shareModal}
       </div>
     )
   }
@@ -386,6 +397,7 @@ export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveC
       </button>
 
       {showAll && <div className="mt-3">{challengeList}</div>}
+      {shareModal}
     </section>
   )
 }

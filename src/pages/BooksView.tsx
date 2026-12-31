@@ -2,7 +2,6 @@ import { useRef, useState } from 'react'
 import {
   BookOpen,
   FileText,
-  BookMarked,
   Plus,
   Trash2,
   Upload,
@@ -16,23 +15,6 @@ import {
   defaultTargetDate,
   formatTargetDate,
 } from '../lib/reading'
-
-const SAMPLE_MD = `# Guía de lectura — Muestra
-
-Bienvenido a Hakham. Este es un libro de muestra en Markdown creado para que puedas probar el lector sin importar ningún archivo.
-
-## Cómo usar esta muestra
-
-Importa tus propios libros desde el formulario anterior: archivos \`.md\` / \`.txt\` se convierten en páginas virtuales y los \`.pdf\` conservan su paginación real.
-
-## Tu ritmo diario
-
-Si defines una fecha meta, Hakham calcula automáticamente cuántas páginas leer por día. En el lector puedes cambiar el tema (claro, sepia, carbón, OLED), el tamaño de letra, el interlineado, la familia tipográfica y la atenuación cálida.
-
-## Nota final
-
-Tu progreso se guarda localmente en este dispositivo (IndexedDB) y la aplicación funciona sin conexión una vez instalada en tu pantalla de inicio.
-`
 
 interface BooksViewProps {
   onOpenBook: (bookId: number) => void
@@ -168,25 +150,6 @@ export function BooksView({ onOpenBook }: BooksViewProps) {
     }
   }
 
-  const addSample = async () => {
-    const parts = buildMarkdownParts(SAMPLE_MD)
-    await hakhamDB.books.add({
-      title: 'Guía de lectura — Muestra',
-      author: 'Hakham',
-      format: 'md',
-      content: SAMPLE_MD,
-      totalUnits: parts.totalUnits,
-      currentUnit: 1,
-      chapters: parts.chapters,
-      scrollRatio: 0,
-      targetDate: defaultTargetDate(),
-      category: 'book',
-      createdAt: Date.now(),
-    })
-    setStatus('Libro de muestra añadido. Ábrelo desde la lista o desde Hoy.')
-    setIsError(false)
-  }
-
   const handleDelete = async (id: number) => {
     await hakhamDB.books.delete(id)
     setConfirmDeleteId(null)
@@ -276,15 +239,6 @@ export function BooksView({ onOpenBook }: BooksViewProps) {
             <Plus className="h-6 w-6" />
             {busy ? 'Importando…' : 'Añadir a la biblioteca'}
           </button>
-          <button
-            type="button"
-            onClick={() => void addSample()}
-            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-amber-50 px-4 text-sm font-semibold text-amber-900 active:bg-amber-100"
-          >
-            <BookMarked className="h-5 w-5" />
-            Probar con un libro de muestra
-          </button>
-
           {status && (
             <p className={`rounded-xl px-3 py-2 text-sm ${isError ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-800'}`}>
               {status}

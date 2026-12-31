@@ -33,14 +33,14 @@ function luminance(hex: string): number {
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255
 }
 
-interface ResolvedBg {
+export interface ResolvedLevelCardBg {
   bg: string
   text: string
   muted: string
   dark: boolean
 }
 
-function resolveBg(key: LevelCardBgKey, level: LevelDef): ResolvedBg {
+export function resolveLevelCardBg(key: LevelCardBgKey, level: LevelDef): ResolvedLevelCardBg {
   switch (key) {
     case 'crema':
       return { bg: '#F6F1E7', text: '#1A1513', muted: '#6B6257', dark: false }
@@ -146,7 +146,7 @@ export function drawLevelCard(
   const ctx = canvas.getContext('2d')
   if (!ctx) return false
   const { level, totalPoints, streak } = data
-  const colors = resolveBg(opts.bg, level)
+  const colors = resolveLevelCardBg(opts.bg, level)
 
   ctx.fillStyle = colors.bg
   ctx.fillRect(0, 0, width, height)
@@ -211,8 +211,8 @@ export function drawLevelCard(
   )
 
   ctx.fillStyle = level.accent
-  ctx.font = `700 34px system-ui, -apple-system, "Segoe UI", sans-serif`
-  ctx.fillText('hakham.vercel.app', width / 2, footerY)
+  ctx.font = `700 38px Merriweather, Georgia, serif`
+  ctx.fillText('Seamos sabios', width / 2, footerY)
 
   return true
 }

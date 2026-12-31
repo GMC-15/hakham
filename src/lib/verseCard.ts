@@ -136,8 +136,8 @@ export function drawVerseCard(
   ctx.fillText(data.versionLabel, width / 2, refY + 58)
 
   ctx.fillStyle = accent
-  ctx.font = `700 34px system-ui, -apple-system, "Segoe UI", sans-serif`
-  ctx.fillText('hakham.vercel.app', width / 2, height - 110)
+  ctx.font = `700 38px Merriweather, Georgia, serif`
+  ctx.fillText('Seamos sabios', width / 2, height - 110)
   return true
 }
 

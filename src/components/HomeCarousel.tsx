@@ -301,7 +301,7 @@ function PrayerSlide() {
     const section = document.getElementById('oracion')
     section?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     window.setTimeout(() => {
-      document.getElementById('prayer-text')?.focus({ preventScroll: true })
+      document.getElementById('prayer-name')?.focus({ preventScroll: true })
     }, 450)
   }
 

@@ -171,7 +171,7 @@ export function PrayerSection() {
             htmlFor="prayer-name"
             className="text-xs font-semibold tracking-wide text-stone-500 uppercase"
           >
-            Nombre <span className="normal-case text-stone-400">(opcional)</span>
+            Nombre
           </label>
           <input
             id="prayer-name"

@@ -172,6 +172,7 @@ export function BibleView({
   const [catalogTextId, setCatalogTextId] = useState<string>('')
   const [catalogEntryPreview, setCatalogEntryPreview] = useState<string | null>(null)
   const [confirmPlanId, setConfirmPlanId] = useState<string | null>(null)
+  const [expandedPlanId, setExpandedPlanId] = useState<string | null>(null)
   const [activatingPlanId, setActivatingPlanId] = useState<string | null>(null)
   const [planCatalogStatus, setPlanCatalogStatus] = useState<string | null>(null)
 
@@ -570,7 +571,7 @@ export function BibleView({
               Elige tu plan de lectura
             </h2>
             <p className="mt-1 text-sm leading-relaxed text-stone-500">
-              Planes anuales y mensuales según los esquemas clásicos de BiblePlan.org. Al
+              Planes anuales y mensuales para leer la Biblia con constancia, paso a paso. Al
               activar uno se reemplaza tu plan actual (el progreso por día empieza de cero en el
               nuevo plan).
             </p>
@@ -584,46 +585,64 @@ export function BibleView({
                 const isActive = settings?.activePlanId === def.id
                 const confirming = confirmPlanId === def.id
                 const busy = activatingPlanId === def.id
+                const expanded = expandedPlanId === def.id
                 return (
                   <li
                     key={def.id}
-                    className="flex items-start gap-3 rounded-2xl bg-[#faf6ee] px-3.5 py-3"
+                    className="rounded-2xl bg-[#faf6ee] px-3.5"
                   >
-                    <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-serif text-base font-semibold text-stone-900">
-                          {def.name}
-                        </span>
-                        {isActive && (
-                          <span className="rounded-full bg-emerald-700 px-2 py-0.5 text-[10px] font-bold text-white">
-                            Activo
+                    <button
+                      type="button"
+                      onClick={() => setExpandedPlanId(expanded ? null : def.id)}
+                      aria-expanded={expanded}
+                      className="flex min-h-11 w-full items-center gap-2 py-3 text-left"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-serif text-base font-semibold text-stone-900">
+                            {def.name}
                           </span>
-                        )}
+                          {isActive && (
+                            <span className="rounded-full bg-emerald-700 px-2 py-0.5 text-[10px] font-bold text-white">
+                              Activo
+                            </span>
+                          )}
+                        </span>
+                        <span className="block text-xs font-medium text-stone-500">
+                          {def.durationDays.toLocaleString('es-ES')} días · {def.categoryLabel}
+                        </span>
                       </span>
-                      <span className="block text-xs font-medium text-stone-500">
-                        {def.durationDays.toLocaleString('es-ES')} días · {def.categoryLabel}
-                      </span>
-                      <span className="mt-0.5 block line-clamp-2 text-xs leading-relaxed text-stone-500">
-                        {def.description}
-                      </span>
-                      <span className="mt-0.5 block text-[10px] text-stone-400">
-                        {def.sourceNote}
-                      </span>
-                    </span>
-                    {!isActive && (
-                      <button
-                        type="button"
-                        disabled={busy || activatingPlanId !== null}
-                        onClick={() => void activateReadingPlan(def)}
-                        className={`min-h-11 shrink-0 rounded-xl px-3.5 text-sm font-semibold disabled:opacity-50 ${
-                          confirming
-                            ? 'bg-red-600 text-white active:bg-red-700'
-                            : 'bg-amber-100 text-stone-900 active:bg-amber-200'
-                        }`}
-                      >
-                        {busy ? 'Activando…' : confirming ? 'Confirmar reemplazo' : 'Usar este plan'}
-                      </button>
-                    )}
+                      <ChevronDown
+                        className={`h-5 w-5 shrink-0 text-stone-400 transition-transform motion-reduce:transition-none ${expanded ? 'rotate-180' : ''}`}
+                        aria-hidden
+                      />
+                    </button>
+                    <div
+                      className={`grid transition-all duration-300 motion-reduce:transition-none ${expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
+                    >
+                      <div className="overflow-hidden">
+                        <div className="pb-3.5">
+                          <p className="text-xs leading-relaxed text-stone-500">
+                            {def.description}
+                          </p>
+                          <p className="mt-0.5 text-[10px] text-stone-400">{def.sourceNote}</p>
+                          {!isActive && (
+                            <button
+                              type="button"
+                              disabled={busy || activatingPlanId !== null}
+                              onClick={() => void activateReadingPlan(def)}
+                              className={`mt-2.5 min-h-11 rounded-xl px-3.5 text-sm font-semibold disabled:opacity-50 ${
+                                confirming
+                                  ? 'bg-red-600 text-white active:bg-red-700'
+                                  : 'bg-amber-100 text-stone-900 active:bg-amber-200'
+                              }`}
+                            >
+                              {busy ? 'Activando…' : confirming ? 'Confirmar reemplazo' : 'Usar este plan'}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
                   </li>
                 )
               })}
@@ -1274,8 +1293,7 @@ export function BibleView({
             </h2>
             <p className="mt-1 text-sm leading-relaxed text-stone-500">
               Descarga una versión una vez (con internet) y queda guardada en este dispositivo
-              para leerla offline. Las versiones de helloao.org conservan su licencia/atribución
-              indicada en cada fila.
+              para leerla offline. Cada versión conserva su licencia indicada en su fila.
             </p>
 
             {catalogNotice && (
@@ -1353,7 +1371,6 @@ export function BibleView({
                               ? ` · ~${(entry.downloadSizeKB / 1024).toFixed(1).replace('.', ',')} MB`
                               : ''}
                             {entry.licenseInfo ? ` · ${entry.licenseInfo}` : ''}
-                            {entry.source === 'helloao' ? ' · vía helloao.org' : ''}
                           </span>
                         </span>
                         {installed && installed.id !== undefined ? (

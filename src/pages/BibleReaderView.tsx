@@ -520,8 +520,14 @@ export function BibleReaderView({
         </div>
 
         {showSettings && (
-          <div style={{ borderTop: `1px solid ${theme.border}` }}>
-            <div className="mx-auto w-full max-w-md space-y-5 px-5 py-4">
+          <div
+            className="max-h-[82dvh] overflow-y-auto overscroll-contain"
+            style={{ borderTop: `1px solid ${theme.border}` }}
+          >
+            <div
+              className="mx-auto w-full max-w-md space-y-5 px-5 pt-4"
+              style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)' }}
+            >
               <div>
                 <p className="text-xs font-semibold tracking-widest uppercase opacity-60">Tema</p>
                 <div className="mt-2 grid grid-cols-4 gap-2">
