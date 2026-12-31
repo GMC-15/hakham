@@ -448,7 +448,7 @@ export function BibleReaderView({
         </div>
 
         <div
-          className="mx-auto w-full max-w-md space-y-2 px-4 pt-1 pb-3"
+          className="mx-auto w-full max-w-md space-y-2 px-4 pb-2"
           style={{ borderTop: `1px solid ${theme.border}` }}
         >
           <label className="sr-only" htmlFor="bible-version-select">Versión de la Biblia</label>
@@ -521,11 +521,11 @@ export function BibleReaderView({
 
         {showSettings && (
           <div
-            className="max-h-[calc(100dvh-190px)] overflow-y-auto overscroll-contain"
+            className="max-h-[calc(100dvh-185px)] overflow-y-auto overscroll-contain"
             style={{ borderTop: `1px solid ${theme.border}` }}
           >
             <div
-              className="mx-auto w-full max-w-md space-y-3 px-5 pt-3"
+              className="mx-auto w-full max-w-md space-y-2 px-5 pt-2"
               style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)' }}
             >
               <div>
