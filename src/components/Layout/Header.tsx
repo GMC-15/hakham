@@ -13,6 +13,7 @@ import {
   maybeNotifyMeeting,
   type MeetingWindow,
 } from '../../services/prayerMeeting'
+import { ReadingAlarmSettings } from '../ReadingAlarmSettings'
 
 interface HeaderProps {
   /** Navega a Home y enfoca la tarjeta de la reunión mensual. */
@@ -127,7 +128,7 @@ export function Header({ onGoHome }: HeaderProps) {
                   onClick={() => setOpen(false)}
                 />
                 <div
-                  className="absolute top-[calc(100%+8px)] right-0 z-50 w-72 max-w-[calc(100vw-2rem)] rounded-3xl bg-white p-4 text-stone-900 shadow-2xl"
+                  className="absolute top-[calc(100%+8px)] right-0 z-50 max-h-[calc(100dvh-6rem)] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-3xl bg-white p-4 text-stone-900 shadow-2xl"
                   role="dialog"
                   aria-label="Recordatorios de lectura"
                 >
@@ -173,6 +174,8 @@ export function Header({ onGoHome }: HeaderProps) {
                       )}
                     </div>
                   )}
+
+                  <ReadingAlarmSettings />
 
                   <button
                     type="button"

@@ -12,7 +12,7 @@ import { BooksView } from './pages/BooksView'
 import { ProgressView } from './pages/ProgressView'
 import { TodayView } from './pages/TodayView'
 import { daysBetweenLocalISO, todayLocalISO } from './lib/dates'
-import { computeEffectiveStreak } from './lib/reading'
+import { computeEffectiveStreak, getTodayEntry } from './lib/reading'
 import { LEVELS, levelForPoints, type LevelDef } from './data/levels'
 import { initializeRewards, setRewardsMeta } from './services/rewards'
 import { LevelUpModal } from './components/LevelUpModal'
@@ -41,6 +41,11 @@ import {
   maybeNotifyMeeting,
   type MeetingWindow,
 } from './services/prayerMeeting'
+import {
+  READING_ALARM_MESSAGE,
+  markReadingAlarmDismissed,
+  startReadingAlarmEngine,
+} from './services/readingAlarm'
 
 // El lector (marked + pdf.js) se carga solo al abrir un libro: arranque móvil más ligero.
 const ReaderView = lazy(() =>
@@ -99,10 +104,22 @@ export default function App() {
     const unsubscribeFeedback = onFeedbackSent(() => showToast(FEEDBACK_SENT_MESSAGE))
     const unsubscribePrayer = onPrayerSent(() => showToast(PRAYER_SENT_MESSAGE))
     const cleanupSync = initFeedbackSync()
+    const stopReadingAlarm = startReadingAlarmEngine({
+      isTodayBibleRead: async () => {
+        const [planRows, settingsRow] = await Promise.all([
+          hakhamDB.biblePlan.orderBy('id').toArray(),
+          hakhamDB.settings.get(1),
+        ])
+        const entry = getTodayEntry(planRows, settingsRow?.planStartDate ?? null)
+        return entry?.completed === true
+      },
+      onInAppAlert: (message) => showToast(message),
+    })
     return () => {
       unsubscribeFeedback()
       unsubscribePrayer()
       cleanupSync()
+      stopReadingAlarm()
     }
   }, [ready])
 
@@ -482,7 +499,10 @@ export default function App() {
             <button
               type="button"
               aria-label="Cerrar aviso"
-              onClick={() => setFeedbackToast(null)}
+              onClick={() => {
+                if (feedbackToast === READING_ALARM_MESSAGE) markReadingAlarmDismissed()
+                setFeedbackToast(null)
+              }}
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full active:bg-stone-800"
             >
               <X className="h-4 w-4" />
