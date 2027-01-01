@@ -52,13 +52,23 @@ export async function resolveDailyVerse(date: Date = new Date()): Promise<DailyV
   try {
     const settings = await hakhamDB.settings.get(1)
     const texts = await hakhamDB.bibleTexts.toArray()
+    // Solo Biblias del idioma activo: activa preferida primero, luego el
+    // resto instaladas de ese idioma. Nunca otra lengua (sería mezclar).
+    const langOf = (versionId: string): string => {
+      const v = versionId.toLowerCase()
+      if (v.startsWith('hat')) return 'ht'
+      if (v.startsWith('fra') || v === 'fra') return 'fr'
+      if (v.startsWith('por') || v === 'por') return 'pt'
+      if (v.startsWith('eng') || v.startsWith('en')) return 'en'
+      return 'es'
+    }
+    const activeText = settings?.activeBibleTextId
+      ? texts.find((t) => t.id === settings.activeBibleTextId)
+      : undefined
+    const sameLang = texts.filter((t) => langOf(t.versionId) === lang)
     const ordered = [
-      ...(settings?.activeBibleTextId
-        ? texts.filter((t) => t.id === settings.activeBibleTextId)
-        : []),
-      ...texts
-        .filter((t) => t.id !== settings?.activeBibleTextId)
-        .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)),
+      ...(activeText && langOf(activeText.versionId) === lang ? [activeText] : []),
+      ...sameLang.filter((t) => t.id !== activeText?.id),
     ]
     for (const textRecord of ordered) {
       if (textRecord.id === undefined) continue
