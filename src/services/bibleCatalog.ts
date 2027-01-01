@@ -346,7 +346,31 @@ export function parseHelloaoBible(
         if (!Number.isInteger(verseNumber) || verseNumber < 1) continue
         const parts = Array.isArray(item.content) ? item.content : [item.content]
         const text = parts
-          .map((p) => String(p ?? '').replace(/<[^>]+>/g, ' '))
+          .map((part) => {
+            if (typeof part === 'string') return part.replace(/<[^>]+>/g, ' ')
+            if (part && typeof part === 'object') {
+              const rec = part as Record<string, unknown>
+              const inner =
+                rec.content ?? rec.parts ?? rec.nodes ?? rec.text ?? rec.value ?? ''
+              if (typeof inner === 'string') return inner.replace(/<[^>]+>/g, ' ')
+              if (Array.isArray(inner)) {
+                return inner
+                  .map((x) =>
+                    typeof x === 'string'
+                      ? x
+                      : x && typeof x === 'object'
+                        ? String(
+                            (x as Record<string, unknown>).content ??
+                              (x as Record<string, unknown>).text ??
+                              '',
+                          )
+                        : String(x ?? ''),
+                  )
+                  .join(' ')
+              }
+            }
+            return part == null ? '' : String(part)
+          })
           .join(' ')
           .replace(/\s+/g, ' ')
           .trim()
