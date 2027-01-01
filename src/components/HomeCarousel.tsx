@@ -57,6 +57,14 @@ function VerseSlide({ onOverlayChange }: { onOverlayChange: (open: boolean) => v
     }
   }, [lang])
 
+  // Al cambiar de idioma, descartar el versículo anterior para nunca mostrar
+  // la tarjeta/modal en el idioma anterior (p. ej. inglés) tras pasar a ES.
+  const [verseLang, setVerseLang] = useState(lang)
+  if (verseLang !== lang) {
+    setVerseLang(lang)
+    setVerse(null)
+  }
+
   useEffect(() => {
     onOverlayChange(reflectOpen || shareOpen)
     // eslint-disable-next-line react-hooks/exhaustive-deps

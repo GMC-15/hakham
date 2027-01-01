@@ -59,7 +59,14 @@ export async function resolveDailyVerse(date: Date = new Date()): Promise<DailyV
       if (v.startsWith('hat')) return 'ht'
       if (v.startsWith('fra') || v === 'fra') return 'fr'
       if (v.startsWith('por') || v === 'por') return 'pt'
-      if (v.startsWith('eng') || v.startsWith('en')) return 'en'
+      if (
+        v.startsWith('eng') || v.startsWith('en') ||
+        v === 'bsb' || v === 'web' || v === 'asv' || v === 'kjv' || v === 'kjvcp' ||
+        v === 'bbe' || v === 'dby' || v === 'dra' || v === 'gnv' || v === 'leb' ||
+        v === 'fbv' || v === 'aab'
+      ) {
+        return 'en'
+      }
       return 'es'
     }
     // En español solo Biblias españolas instaladas; si la activa es de otro
@@ -82,9 +89,30 @@ export async function resolveDailyVerse(date: Date = new Date()): Promise<DailyV
         ? isSpanishVersion(t.versionId, t.shortName) || langOf(t.versionId) === 'es'
         : langOf(t.versionId) === lang,
     )
+    // Preferida del idioma activo (hakham_bible_by_lang_v1) manda primero.
+    let preferredText: (typeof texts)[number] | undefined
+    try {
+      const map = JSON.parse(localStorage.getItem('hakham_bible_by_lang_v1') ?? '{}') as Record<string, unknown>
+      const pref = typeof map[lang] === 'string' ? (map[lang] as string) : undefined
+      if (pref) {
+        preferredText = sameLang.find(
+          (t) =>
+            t.versionId === pref ||
+            t.versionId.toLowerCase() === pref.toLowerCase() ||
+            t.shortName.toLowerCase() === pref.toLowerCase(),
+        )
+      }
+    } catch {
+      preferredText = undefined
+    }
     const ordered = [
-      ...(activeText && langOf(activeText.versionId) === lang ? [activeText] : []),
-      ...sameLang.filter((t) => t.id !== activeText?.id),
+      ...(preferredText ? [preferredText] : []),
+      ...(activeText &&
+      langOf(activeText.versionId) === lang &&
+      activeText.id !== preferredText?.id
+        ? [activeText]
+        : []),
+      ...sameLang.filter((t) => t.id !== preferredText?.id && t.id !== activeText?.id),
     ]
     for (const textRecord of ordered) {
       if (textRecord.id === undefined) continue

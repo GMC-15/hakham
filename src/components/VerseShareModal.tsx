@@ -7,9 +7,11 @@ import {
   drawVerseCard,
   generateVerseCardBlob,
   shareVerseCard,
+  verseCardFileName,
   type VerseCardBgKey,
   type VerseCardData,
   type VerseCardFormat,
+  type VerseCardMime,
 } from '../lib/verseCard'
 import { loadLevelCardLogo } from '../lib/levelCard'
 import { copyTextWithFallback, useBodyScrollLock, useEscapeKey } from '../lib/modalHooks'
@@ -34,6 +36,7 @@ export function VerseShareModal({ data, onClose, onShareStateChange }: VerseShar
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [bg, setBg] = useState<VerseCardBgKey>('espresso')
   const [format, setFormat] = useState<VerseCardFormat>('square')
+  const [mime, setMime] = useState<VerseCardMime>('image/png')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
@@ -59,6 +62,8 @@ export function VerseShareModal({ data, onClose, onShareStateChange }: VerseShar
     return () => {
       cancelled = true
     }
+    // data.text/referenceLabel cambian al cambiar de idioma: re-dibujar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, bg, format])
 
   const chip = (active: boolean) =>
@@ -69,9 +74,12 @@ export function VerseShareModal({ data, onClose, onShareStateChange }: VerseShar
   const handleShare = async () => {
     setBusy(true)
     setNotice(null)
-    const result = await shareVerseCard(data, { bg, format }).catch(() => 'failed' as const)
+    const result = await shareVerseCard(data, { bg, format }, mime).catch(
+      () => 'failed' as const,
+    )
     setBusy(false)
     if (result === 'failed') setNotice(t('share.generateFailed'))
+    else if (result === 'downloaded') setNotice(t('share.shareUnavailableDownloaded'))
     else onClose()
   }
 
@@ -79,12 +87,12 @@ export function VerseShareModal({ data, onClose, onShareStateChange }: VerseShar
     setBusy(true)
     setNotice(null)
     try {
-      const blob = await generateVerseCardBlob(data, { bg, format })
+      const blob = await generateVerseCardBlob(data, { bg, format }, mime)
       if (!blob) throw new Error('no-blob')
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = `hakham-versiculo-${format === 'story' ? 'historia' : 'cuadrada'}.png`
+      link.download = verseCardFileName(format, (blob.type as VerseCardMime) || mime)
       document.body.appendChild(link)
       link.click()
       link.remove()
@@ -169,7 +177,7 @@ export function VerseShareModal({ data, onClose, onShareStateChange }: VerseShar
               </button>
             ))}
           </div>
-          <div className="flex gap-1.5" aria-label={t('share.formatAria')}>
+          <div className="flex flex-wrap gap-1.5" aria-label={t('share.formatAria')}>
             <button
               type="button"
               aria-pressed={format === 'square'}
@@ -185,6 +193,22 @@ export function VerseShareModal({ data, onClose, onShareStateChange }: VerseShar
               className={chip(format === 'story')}
             >
               {t('share.story')}
+            </button>
+            <button
+              type="button"
+              aria-pressed={mime === 'image/png'}
+              onClick={() => setMime('image/png')}
+              className={chip(mime === 'image/png')}
+            >
+              PNG
+            </button>
+            <button
+              type="button"
+              aria-pressed={mime === 'image/jpeg'}
+              onClick={() => setMime('image/jpeg')}
+              className={chip(mime === 'image/jpeg')}
+            >
+              JPG
             </button>
           </div>
         </div>

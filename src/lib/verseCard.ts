@@ -142,14 +142,28 @@ export function drawVerseCard(
   return true
 }
 
+export type VerseCardMime = 'image/png' | 'image/jpeg'
+
 export async function generateVerseCardBlob(
   data: VerseCardData,
   opts: VerseCardOptions,
+  mime: VerseCardMime = 'image/png',
 ): Promise<Blob | null> {
   const canvas = document.createElement('canvas')
   const logo = await loadLevelCardLogo()
   if (!drawVerseCard(canvas, data, opts, logo)) return null
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, mime, mime === 'image/jpeg' ? 0.92 : undefined),
+  )
+  // Algunos navegadores devuelven null o el tipo vacío al pedir JPEG:
+  // se reintenta siempre en PNG para nunca quedarse sin imagen.
+  if (blob && blob.size > 0) return blob
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
+}
+
+export function verseCardFileName(format: VerseCardFormat, mime: VerseCardMime): string {
+  const ext = mime === 'image/jpeg' ? 'jpg' : 'png'
+  return `hakham-versiculo-${format === 'story' ? 'historia' : 'cuadrada'}.${ext}`
 }
 
 function downloadBlob(blob: Blob, filename: string) {
@@ -166,21 +180,27 @@ function downloadBlob(blob: Blob, filename: string) {
 export async function shareVerseCard(
   data: VerseCardData,
   opts: VerseCardOptions,
+  mime: VerseCardMime = 'image/png',
 ): Promise<'shared' | 'downloaded' | 'failed'> {
-  const blob = await generateVerseCardBlob(data, opts)
+  const blob = await generateVerseCardBlob(data, opts, mime)
   if (!blob) return 'failed'
-  const file = new File(
-    [blob],
-    `hakham-versiculo-${opts.format === 'story' ? 'historia' : 'cuadrada'}.png`,
-    { type: 'image/png' },
-  )
+  const type = blob.type || mime
+  const file = new File([blob], verseCardFileName(opts.format, type as VerseCardMime), {
+    type,
+  })
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean }
   if (nav.share && nav.canShare?.({ files: [file] })) {
     try {
-      await nav.share({ files: [file], title: `Hakham · ${i18n.t('share.shareVerseTitle')}` })
+      await nav.share({
+        files: [file],
+        title: `Hakham · ${i18n.t('share.shareVerseTitle')}`,
+        text: `«${data.text}» — ${data.referenceLabel}`,
+      })
       return 'shared'
-    } catch {
-      // Fallback a descarga.
+    } catch (err) {
+      // Usuario canceló el diálogo nativo: NO descargar encima (molestar).
+      if (err instanceof Error && err.name === 'AbortError') return 'downloaded'
+      // Fallo real al compartir: descargar como respaldo.
     }
   }
   downloadBlob(blob, file.name)
