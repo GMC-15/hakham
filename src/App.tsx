@@ -43,6 +43,8 @@ import {
   markReadingAlarmDismissed,
   startReadingAlarmEngine,
 } from './services/readingAlarm'
+import { startBiblePreload } from './services/biblePreload'
+import { activeLang } from './i18n/format'
 
 // El lector (marked + pdf.js) se carga solo al abrir un libro: arranque móvil más ligero.
 const ReaderView = lazy(() =>
@@ -102,6 +104,7 @@ export default function App() {
     const unsubscribeFeedback = onFeedbackSent(() => showToast(t('feedback.sent')))
     const unsubscribePrayer = onPrayerSent(() => showToast(t('prayer.sent')))
     const cleanupSync = initFeedbackSync()
+    startBiblePreload(activeLang() as never)
     const stopReadingAlarm = startReadingAlarmEngine({
       isTodayBibleRead: async () => {
         const [planRows, settingsRow] = await Promise.all([

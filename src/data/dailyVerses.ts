@@ -5,6 +5,8 @@ export interface DailyVerseEntry {
   verse: number
   /** Texto de respaldo Reina-Valera 1909 (dominio público). */
   fallbackText: string
+  /** Respaldo en EN/PT/FR/HT por entrada (ver dailyVersesMultilang.ts). */
+  fallbackByLang?: Partial<Record<'en' | 'pt' | 'fr' | 'ht', string>>
 }
 
 export function dailyVerseLabel(entry: DailyVerseEntry): string {

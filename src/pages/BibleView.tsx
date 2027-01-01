@@ -45,6 +45,9 @@ import {
 import { VerseNoteEditor } from '../components/VerseNoteEditor'
 import { BibleShareModal, type BibleShareEntry } from '../components/BibleShareModal'
 import { useLiveQuery } from '../hooks/useLiveQuery'
+import { localizePlanDay } from '../lib/planPresentation'
+import { activeLang } from '../i18n/format'
+import { rememberBibleForLang } from '../services/biblePreload'
 import { useRoleMode } from '../utils/roleMode'
 import type { TabId } from '../components/Layout/BottomNav'
 
@@ -221,8 +224,11 @@ export function BibleView({
     if (filter === 'completed' && !d.completed) return false
     const q = query.trim().toLowerCase()
     if (!q) return true
+    const localized = localizePlanDay(d)
     return (
+      localized.passages.some((p) => p.toLowerCase().includes(q)) ||
       d.passages.some((p) => p.toLowerCase().includes(q)) ||
+      localized.dateLabel.toLowerCase().includes(q) ||
       d.dateLabel.toLowerCase().includes(q) ||
       String(d.id) === q
     )
@@ -452,6 +458,7 @@ export function BibleView({
         setDownloadProgress({ fraction, loadedBytes })
       })
       await updateSettings({ activeBibleTextId: result.textId, activeBibleBookId: null })
+      rememberBibleForLang(activeLang() as never, entry.id)
       setCatalogStatus(
         `${result.name} (${result.shortName}) descargada y guardada offline. Es tu versión activa para «Leer ahora».`,
       )
@@ -773,10 +780,10 @@ export function BibleView({
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-[11px] font-semibold tracking-widest text-stone-400 uppercase">
-                            {day.dateLabel}
+                            {localizePlanDay(day).dateLabel}
                           </span>
                           <span className="mt-0.5 block truncate font-serif text-base text-stone-900">
-                            {day.passages.join(' · ')}
+                            {localizePlanDay(day).passages.join(' · ')}
                           </span>
                           {day.notes.trim() && (
                             <span className="mt-0.5 flex items-center gap-1 truncate text-xs text-stone-400 italic">
@@ -1146,12 +1153,13 @@ export function BibleView({
                           ) : (
                             <button
                               type="button"
-                              onClick={() =>
+                              onClick={() => {
+                                rememberBibleForLang(activeLang() as never, textRecord.versionId)
                                 void updateSettings({
                                   activeBibleTextId: textRecord.id ?? null,
                                   activeBibleBookId: null,
                                 })
-                              }
+                              }}
                               className="min-h-11 shrink-0 rounded-xl border border-stone-300 bg-white px-3 text-sm font-semibold text-stone-700 active:bg-stone-100"
                             >
                               Usar esta
@@ -1383,12 +1391,13 @@ export function BibleView({
                               </span>
                               <button
                                 type="button"
-                                onClick={() =>
+                                onClick={() => {
+                                  rememberBibleForLang(activeLang() as never, entry.id)
                                   void updateSettings({
                                     activeBibleTextId: installed.id ?? null,
                                     activeBibleBookId: null,
                                   })
-                                }
+                                }}
                                 className="min-h-11 rounded-xl border border-stone-300 bg-white px-3 text-sm font-semibold text-stone-700 active:bg-stone-100"
                               >
                                 Usar esta

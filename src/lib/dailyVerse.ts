@@ -1,6 +1,10 @@
 import { hakhamDB } from '../db/hakhamDB'
 import { dayOfYear } from './reading'
-import { DAILY_VERSES, dailyVerseLabel, type DailyVerseEntry } from '../data/dailyVerses'
+import { DAILY_VERSES, type DailyVerseEntry } from '../data/dailyVerses'
+import { DAILY_VERSE_FALLBACKS } from '../data/dailyVersesMultilang'
+import { bookNameForLang } from './planPresentation'
+import { activeLang } from '../i18n/format'
+import type { PlanLang } from '../i18n/plan2027'
 
 export interface DailyVerseResolved extends DailyVerseEntry {
   text: string
@@ -16,14 +20,35 @@ export function dailyVerseEntryForDate(date: Date = new Date()): DailyVerseEntry
   return DAILY_VERSES[index]
 }
 
+/** Referencia localizada en el idioma activo (nombre del libro traducido). */
+export function localizedDailyVerseLabel(
+  entry: DailyVerseEntry,
+  lang: PlanLang = activeLang() as PlanLang,
+): string {
+  const name = bookNameForLang(entry.bookId, lang)
+  return `${name} ${entry.chapter}:${entry.verse}`
+}
+
+/** Respaldo offline en el idioma activo (nunca español fuera de `es`). */
+export function dailyVerseFallbackText(
+  entry: DailyVerseEntry,
+  lang: PlanLang = activeLang() as PlanLang,
+): string {
+  if (lang === 'es') return entry.fallbackText
+  const index = DAILY_VERSES.indexOf(entry)
+  const byIndex = index >= 0 ? DAILY_VERSE_FALLBACKS[lang][index] : undefined
+  return byIndex ?? entry.fallbackByLang?.[lang] ?? entry.fallbackText
+}
+
 /**
- * Resuelve el Versículo del día: primero la Biblia activa instalada
- * (IndexedDB); si no está descargada o falta la cita, el respaldo
- * Reina-Valera 1909 (dominio público) incluido en los datos.
+ * Resuelve el Versículo del día: primero la Biblia activa del idioma
+ * seleccionado (IndexedDB); si no está descargada o falta la cita, el
+ * respaldo de dominio público en ese idioma (nunca español en otro idioma).
  */
 export async function resolveDailyVerse(date: Date = new Date()): Promise<DailyVerseResolved> {
   const entry = dailyVerseEntryForDate(date)
-  const referenceLabel = dailyVerseLabel(entry)
+  const lang = activeLang() as PlanLang
+  const referenceLabel = localizedDailyVerseLabel(entry, lang)
   try {
     const settings = await hakhamDB.settings.get(1)
     const texts = await hakhamDB.bibleTexts.toArray()
@@ -55,12 +80,15 @@ export async function resolveDailyVerse(date: Date = new Date()): Promise<DailyV
   } catch {
     // Sin lectura local: se usa el respaldo de dominio público.
   }
+  const fallbackShort =
+    lang === 'es' ? 'RV1909' : lang === 'en' ? 'WEB' : lang === 'fr' ? 'LSG' : lang === 'pt' ? 'BSL' : 'PDS'
   return {
     ...entry,
-    text: entry.fallbackText,
+    bookName: bookNameForLang(entry.bookId, lang),
+    text: dailyVerseFallbackText(entry, lang),
     referenceLabel,
-    versionId: 'RV1909',
-    versionShortName: 'RV1909',
+    versionId: fallbackShort,
+    versionShortName: fallbackShort,
     fromInstalled: false,
   }
 }

@@ -44,6 +44,9 @@ function VerseSlide({ onOverlayChange }: { onOverlayChange: (open: boolean) => v
   useBodyScrollLock(reflectOpen)
   useEscapeKey(reflectOpen, () => setReflectOpen(false))
 
+  const { i18n: i18nInstance } = useTranslation()
+  const lang = i18nInstance.resolvedLanguage ?? 'es'
+
   useEffect(() => {
     let cancelled = false
     void resolveDailyVerse().then((v) => {
@@ -52,7 +55,7 @@ function VerseSlide({ onOverlayChange }: { onOverlayChange: (open: boolean) => v
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [lang])
 
   useEffect(() => {
     onOverlayChange(reflectOpen || shareOpen)

@@ -19,6 +19,7 @@ import {
 } from '../lib/notify'
 import type { TabId } from '../components/Layout/BottomNav'
 import { PrayerSection } from '../components/PrayerSection'
+import { localizePlanDay } from '../lib/planPresentation'
 import { HomeCarousel } from '../components/HomeCarousel'
 import { QuickGuideModal } from '../components/QuickGuideModal'
 
@@ -235,14 +236,14 @@ export function TodayView({
             )}
             {today && (
               <span className="rounded-full bg-stone-100 px-2.5 py-1 text-[11px] font-semibold text-stone-600">
-                {today.dateLabel}
+                {localizePlanDay(today).dateLabel}
               </span>
             )}
           </span>
         </div>
 
         <ul className="mt-4 space-y-2">
-          {today?.passages.map((passage) => (
+          {(today ? localizePlanDay(today).passages : []).map((passage) => (
             <li
               key={passage}
               className="rounded-2xl bg-[#faf6ee] px-4 py-3 font-serif text-lg leading-snug text-stone-900"

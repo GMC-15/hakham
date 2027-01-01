@@ -70,9 +70,30 @@ function normalizeLanguage(raw: unknown): { code: string; label: string } {
   if (code.startsWith('spa') || code === 'es' || code.startsWith('es-')) {
     return { code: 'es', label: 'Español' }
   }
-  if (code.startsWith('eng') || code === 'en') return { code: 'en', label: 'English' }
+  if (code.startsWith('eng') || code === 'en' || code.startsWith('en-')) {
+    return { code: 'en', label: 'English' }
+  }
+  if (code.startsWith('por') || code === 'pt' || code.startsWith('pt-')) {
+    return { code: 'pt', label: 'Português' }
+  }
+  if (code.startsWith('fra') || code === 'fr' || code.startsWith('fr-')) {
+    return { code: 'fr', label: 'Français' }
+  }
+  if (code.startsWith('hat') || code === 'ht') {
+    return { code: 'ht', label: 'Kreyòl Ayisyen' }
+  }
   const key = code.slice(0, 3)
   return { code: key || 'und', label: LANGUAGE_LABELS[key] ?? (code ? code.toUpperCase() : '—') }
+}
+
+/** Idioma activo de la app para ordenar el catálogo (sin import circular). */
+function activeCatalogLang(): string {
+  try {
+    const raw = localStorage.getItem('hakham_lang_v1')
+    return ['es', 'en', 'fr', 'pt', 'ht'].includes(raw ?? '') ? (raw as string) : 'es'
+  } catch {
+    return 'es'
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -270,9 +291,10 @@ export async function fetchCatalog(): Promise<CatalogResult> {
       url: t.completeUrl,
     }
   })
+  const activeLang = activeCatalogLang()
   const spanishFirst = (a: CatalogEntry, b: CatalogEntry) => {
-    const rank = (e: CatalogEntry) => (e.language === 'es' ? 0 : 1)
-    return rank(a) - rank(b) || a.name.localeCompare(b.name, 'es')
+    const rank = (e: CatalogEntry) => (e.language === activeLang ? 0 : e.language === 'es' ? 1 : 2)
+    return rank(a) - rank(b) || a.name.localeCompare(b.name, activeLang)
   }
   return {
     entries: [...bundledEntries(), ...custom.entries, ...helloaoMapped].sort(spanishFirst),

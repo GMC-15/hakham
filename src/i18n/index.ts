@@ -60,6 +60,10 @@ void i18n.use(initReactI18next).init({
 i18n.on('languageChanged', (lng) => {
   syncDocumentLang(lng)
   setStoredLanguage(lng)
+  // Activa (o descarga) la Biblia preferida de este idioma en segundo plano.
+  void import('../services/biblePreload')
+    .then((m) => m.ensureBibleForLang(lng as SupportedLang))
+    .catch(() => undefined)
 })
 
 export default i18n
