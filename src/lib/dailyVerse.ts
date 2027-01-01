@@ -62,10 +62,26 @@ export async function resolveDailyVerse(date: Date = new Date()): Promise<DailyV
       if (v.startsWith('eng') || v.startsWith('en')) return 'en'
       return 'es'
     }
+    // En español solo Biblias españolas instaladas; si la activa es de otro
+    // idioma se ignora y se usa el respaldo RV1909 (nunca inglés en `es`).
+    const isSpanishVersion = (versionId: string, shortName: string): boolean => {
+      const v = `${versionId} ${shortName}`.toLowerCase()
+      return (
+        v.includes('rvr') || v.includes('rv1909') || v.includes('reina') ||
+        v.includes('lbla') || v.includes('nbla') || v.includes('nvi') ||
+        v.includes('ntv') || v.includes('rva') || v.includes('rvc') ||
+        v.includes('tla') || v.includes('dhh') || v.includes('spa_') ||
+        v.includes('spanish') || v.includes('español') || v.includes('espanol')
+      )
+    }
     const activeText = settings?.activeBibleTextId
       ? texts.find((t) => t.id === settings.activeBibleTextId)
       : undefined
-    const sameLang = texts.filter((t) => langOf(t.versionId) === lang)
+    const sameLang = texts.filter((t) =>
+      lang === 'es'
+        ? isSpanishVersion(t.versionId, t.shortName) || langOf(t.versionId) === 'es'
+        : langOf(t.versionId) === lang,
+    )
     const ordered = [
       ...(activeText && langOf(activeText.versionId) === lang ? [activeText] : []),
       ...sameLang.filter((t) => t.id !== activeText?.id),

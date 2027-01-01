@@ -177,7 +177,7 @@ export async function shareVerseCard(
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean }
   if (nav.share && nav.canShare?.({ files: [file] })) {
     try {
-      await nav.share({ files: [file], title: 'Hakham · Versículo del día' })
+      await nav.share({ files: [file], title: `Hakham · ${i18n.t('share.shareVerseTitle')}` })
       return 'shared'
     } catch {
       // Fallback a descarga.

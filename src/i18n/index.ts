@@ -42,6 +42,11 @@ function syncDocumentLang(lang: string): void {
 const initialLang = storedLanguage()
 syncDocumentLang(initialLang)
 
+// Inicialización ESTRICTAMENTE síncrona con el idioma guardado (o 'es').
+// Sin detection del navegador: i18next es asíncrono por defecto y en el
+// primer render podía resolver el idioma del sistema (p. ej. 'en') y
+// persistirlo, pisando el español guardado. Con initImmediate:false el
+// lng elegido se aplica antes del primer render de React.
 void i18n.use(initReactI18next).init({
   resources: {
     es: { translation: es },
@@ -53,6 +58,9 @@ void i18n.use(initReactI18next).init({
   lng: initialLang,
   fallbackLng: 'es',
   supportedLngs: [...SUPPORTED_LANGS],
+  nonExplicitSupportedLngs: true,
+  load: 'currentOnly',
+  initAsync: false,
   interpolation: { escapeValue: false },
   returnNull: false,
 })

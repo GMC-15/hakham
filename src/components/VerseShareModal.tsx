@@ -134,7 +134,7 @@ export function VerseShareModal({ data, onClose, onShareStateChange }: VerseShar
           <button
             type="button"
             onClick={onClose}
-            aria-label="Cerrar"
+            aria-label={t('common.close')}
             className="flex h-11 w-11 items-center justify-center rounded-full text-stone-500 active:bg-stone-100"
           >
             <X className="h-5 w-5" />
