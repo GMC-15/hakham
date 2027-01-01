@@ -348,6 +348,9 @@ export function parseHelloaoBible(
         const text = parts
           .map((part) => {
             if (typeof part === 'string') return part.replace(/<[^>]+>/g, ' ')
+            if (part && typeof part === 'object' && 'noteId' in (part as Record<string, unknown>)) {
+              return ''
+            }
             if (part && typeof part === 'object') {
               const rec = part as Record<string, unknown>
               const inner =

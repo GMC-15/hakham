@@ -76,7 +76,7 @@ export async function resolveDailyVerse(date: Date = new Date()): Promise<DailyV
         `${textRecord.id}:${entry.bookId}:${entry.chapter}`,
       )
       const verseText = chapter?.verses[entry.verse - 1]?.trim()
-      if (verseText) {
+      if (verseText && !verseText.includes('[object Object]')) {
         return {
           ...entry,
           text: verseText,
