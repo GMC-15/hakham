@@ -206,7 +206,7 @@ export function drawLevelCard(
   ctx.textBaseline = 'middle'
   ctx.fillStyle = level.accent
   ctx.font = `700 44px system-ui, -apple-system, "Segoe UI", sans-serif`
-  ctx.fillText('N U E V O   N I V E L', width / 2, kickerY)
+  ctx.fillText(i18n.t('share.newLevel').toUpperCase().split('').join(' '), width / 2, kickerY)
 
   drawGem(ctx, width / 2, gemY, story ? 340 : 300, level)
 
@@ -217,7 +217,7 @@ export function drawLevelCard(
   ctx.fillStyle = colors.muted
   ctx.font = `600 42px system-ui, -apple-system, "Segoe UI", sans-serif`
   ctx.fillText(
-    `${totalPoints.toLocaleString('es-ES')} pts · Racha ${streak} ${streak === 1 ? 'día' : 'días'}`,
+    `${i18n.t('status.points', { count: totalPoints })} · ${i18n.t('status.streakShort', { count: streak })}`,
     width / 2,
     statsY,
   )

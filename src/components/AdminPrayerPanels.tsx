@@ -12,6 +12,7 @@ import {
   Video,
 } from 'lucide-react'
 import { fetchMeeting } from '../services/prayerMeeting'
+import { syncPrayerOutbox } from '../services/feedbackSync'
 
 export type PrayerStatus = 'pending' | 'prayed' | 'answered' | 'archived'
 type StatusFilter = 'all' | PrayerStatus
@@ -104,7 +105,10 @@ export function AdminPrayerInbox() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reinicio de lista al cambiar filtro
     setItems([])
     setNextCursor(null)
-    void load('reset')
+    void (async () => {
+      await syncPrayerOutbox({ force: true }).catch(() => undefined)
+      await load('reset')
+    })()
     // Solo al cambiar el filtro / montar (nextCursor es para «Cargar más»).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filter])

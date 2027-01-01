@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Trash2,
 } from 'lucide-react'
+import { syncFeedbackOutbox } from '../services/feedbackSync'
 
 export type FeedbackStatus = 'unread' | 'read' | 'archived'
 type StatusFilter = 'all' | FeedbackStatus
@@ -134,6 +135,8 @@ export function AdminFeedbackInbox() {
     setItems([])
     setNextCursor(null)
     void (async () => {
+      if (cancelled) return
+      await syncFeedbackOutbox({ force: true }).catch(() => undefined)
       if (cancelled) return
       await load('reset')
     })()

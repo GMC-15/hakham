@@ -158,7 +158,7 @@ export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveC
               <Flag className="h-4 w-4 text-[#C59827]" />
               Challenge
             </h3>
-            <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-bold text-[#EAD9B8]">
+            <span className="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-bold whitespace-nowrap text-[#EAD9B8] tabular-nums">
               {challenge.id} / 26
               {upcoming ? ` · ${t('challenge.startsJan1')}` : ''}
             </span>
@@ -166,25 +166,31 @@ export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveC
           <p className="mt-1 text-[11px] font-semibold tracking-wide text-[#C59827] uppercase">
             {formatRange(challenge.start, challenge.end)}
           </p>
-          <h4 className="mt-0.5 truncate font-serif text-xl leading-tight font-semibold text-[#F9F6F0]">
+          <h4 className="mt-0.5 font-serif text-xl leading-snug font-semibold break-words text-[#F9F6F0]">
             {challengeName}
           </h4>
-          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-stone-300">
+          <p className="mt-1 line-clamp-2 text-xs leading-snug break-words text-stone-300">
             {challengeDescription}
           </p>
         </div>
 
         <div>
-          <div className="flex items-center justify-between text-xs text-stone-200">
-            {completed ? (
-              <span className="flex items-center gap-1 font-semibold text-emerald-300">
-                <Check className="h-3.5 w-3.5" /> {t('challenge.completedPoints')}
-              </span>
-            ) : (
-              <span>
-                {t('challenge.steps', { done: completedSteps, total: challenge.targetCount })}
-              </span>
-            )}
+          <div className="flex items-end gap-2 text-xs text-stone-200">
+            <span className="min-w-0 flex-1 leading-snug break-words">
+              {completed ? (
+                <span className="flex items-center gap-1 font-semibold text-emerald-300">
+                  <Check className="h-3.5 w-3.5 shrink-0" /> {t('challenge.completedPoints')}
+                </span>
+              ) : (
+                t('challenge.steps', { done: completedSteps, total: challenge.targetCount })
+              )}
+            </span>
+            <span
+              aria-hidden
+              className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-[#EAD9B8] tabular-nums"
+            >
+              {completedSteps}/{challenge.targetCount}
+            </span>
             {challenge.share && (
               <button
                 type="button"

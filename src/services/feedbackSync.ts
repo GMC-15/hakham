@@ -79,10 +79,13 @@ export async function collectFeedbackMeta(): Promise<Record<string, string | boo
   return meta
 }
 
-/** Guarda PRIMERO el comentario en la cola offline y devuelve su registro. */
-export async function queueFeedback(draft: FeedbackDraft): Promise<FeedbackOutboxRecord> {
+/** Guarda el comentario en la cola offline y devuelve su registro. */
+export async function queueFeedback(
+  draft: FeedbackDraft,
+  clientRequestId: string = createClientRequestId(),
+): Promise<FeedbackOutboxRecord> {
   const record: FeedbackOutboxRecord = {
-    clientRequestId: createClientRequestId(),
+    clientRequestId,
     category: draft.category,
     message: draft.message,
     contact: draft.contact,
@@ -104,9 +107,12 @@ export async function getPendingFeedbackCount(): Promise<number> {
   }
 }
 
-async function postFeedback(record: FeedbackOutboxRecord): Promise<boolean> {
+export async function postFeedback(
+  record: FeedbackOutboxRecord,
+  timeoutMs: number = 15000,
+): Promise<boolean> {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 15000)
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
     const res = await fetch('/api/feedback', {
       method: 'POST',
@@ -162,7 +168,6 @@ export function onFeedbackSent(listener: () => void): () => void {
 export async function syncFeedbackOutbox(options: SyncOptions = {}): Promise<SyncResult> {
   const remaining0 = await getPendingFeedbackCount().catch(() => 0)
   if (syncRunning) return { sent: 0, remaining: remaining0, failed: false }
-  if (!navigator.onLine) return { sent: 0, remaining: remaining0, failed: false }
   if (!options.force && Date.now() < nextAllowedAt) {
     return { sent: 0, remaining: remaining0, failed: false }
   }
@@ -175,7 +180,6 @@ export async function syncFeedbackOutbox(options: SyncOptions = {}): Promise<Syn
       .equals('pending')
       .sortBy('createdAt')
     for (const record of pending.slice(0, 5)) {
-      if (!navigator.onLine) break
       if (record.id === undefined) continue
       await hakhamDB.feedbackOutbox.update(record.id, {
         attempts: record.attempts + 1,
@@ -218,10 +222,13 @@ export interface PrayerDraft {
   requestText: string
 }
 
-/** Guarda PRIMERO el pedido de oración en la cola offline. */
-export async function queuePrayer(draft: PrayerDraft): Promise<PrayerOutboxRecord> {
+/** Guarda el pedido de oración en la cola offline. */
+export async function queuePrayer(
+  draft: PrayerDraft,
+  clientRequestId: string = createClientRequestId(),
+): Promise<PrayerOutboxRecord> {
   const record: PrayerOutboxRecord = {
-    clientRequestId: createClientRequestId(),
+    clientRequestId,
     name: draft.name,
     requestText: draft.requestText,
     status: 'pending',
@@ -241,9 +248,12 @@ export async function getPendingPrayerCount(): Promise<number> {
   }
 }
 
-async function postPrayer(record: PrayerOutboxRecord): Promise<boolean> {
+export async function postPrayer(
+  record: PrayerOutboxRecord,
+  timeoutMs: number = 15000,
+): Promise<boolean> {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 15000)
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
     const res = await fetch('/api/prayer-requests', {
       method: 'POST',
@@ -279,7 +289,6 @@ export function onPrayerSent(listener: () => void): () => void {
 export async function syncPrayerOutbox(options: SyncOptions = {}): Promise<SyncResult> {
   const remaining0 = await getPendingPrayerCount().catch(() => 0)
   if (prayerSyncRunning) return { sent: 0, remaining: remaining0, failed: false }
-  if (!navigator.onLine) return { sent: 0, remaining: remaining0, failed: false }
   if (!options.force && Date.now() < prayerNextAllowedAt) {
     return { sent: 0, remaining: remaining0, failed: false }
   }
@@ -292,7 +301,6 @@ export async function syncPrayerOutbox(options: SyncOptions = {}): Promise<SyncR
       .equals('pending')
       .sortBy('createdAt')
     for (const record of pending.slice(0, 5)) {
-      if (!navigator.onLine) break
       if (record.id === undefined) continue
       await hakhamDB.prayerOutbox.update(record.id, {
         attempts: record.attempts + 1,

@@ -6,8 +6,9 @@ import { useLiveQuery } from '../hooks/useLiveQuery'
 import {
   FEEDBACK_CATEGORIES,
   collectFeedbackMeta,
+  createClientRequestId,
+  postFeedback,
   queueFeedback,
-  syncFeedbackOutbox,
 } from '../services/feedbackSync'
 
 const MESSAGE_MIN = 10
@@ -82,36 +83,38 @@ export function FeedbackSection() {
 
     setBusy(true)
     setStatus(null)
-    try {
-      const meta = includeMeta ? await collectFeedbackMeta() : null
-      // 1) Guardar primero en la cola offline.
-      const record = await queueFeedback({
-        category,
-        message: trimmedMessage,
-        contact: contact.trim() ? contact.trim() : null,
-        meta,
-      })
-      // 2) Intentar enviar ahora (sin toast global: este cuadro confirma).
-      if (navigator.onLine) {
-        await syncFeedbackOutbox({ notify: false, force: true })
-      }
-      const stillPending = record.clientRequestId
-        ? await hakhamDB.feedbackOutbox
-            .where('clientRequestId')
-            .equals(record.clientRequestId)
-            .first()
-        : undefined
-      if (!stillPending) {
-        clearForm({ setCategory, setMessage, setContact, setIncludeMeta, setHoneypot })
-        setStatus({ kind: 'sent' })
-      } else {
-        setStatus({ kind: 'offline' })
-      }
-    } catch {
-      setStatus({ kind: 'offline' })
-    } finally {
-      setBusy(false)
+    const clientRequestId = createClientRequestId()
+    const meta = includeMeta ? await collectFeedbackMeta().catch(() => null) : null
+    const draftRecord = {
+      clientRequestId,
+      category,
+      message: trimmedMessage,
+      contact: contact.trim() ? contact.trim() : null,
+      meta,
+      status: 'pending' as const,
+      attempts: 0,
+      createdAt: Date.now(),
+      lastAttemptAt: null,
     }
+    // Envío inmediato al backend (sin depender de navigator.onLine).
+    const sentNow = await postFeedback(draftRecord, 8000).catch(() => false)
+    // Siempre limpiar: si el fetch falló, queda en outbox con el mismo UUID.
+    clearForm({ setCategory, setMessage, setContact, setIncludeMeta, setHoneypot })
+    if (sentNow) {
+      setStatus({ kind: 'sent' })
+    } else {
+      setStatus({ kind: 'offline' })
+      await queueFeedback(
+        {
+          category: draftRecord.category,
+          message: draftRecord.message,
+          contact: draftRecord.contact,
+          meta: draftRecord.meta,
+        },
+        clientRequestId,
+      ).catch(() => undefined)
+    }
+    setBusy(false)
   }
 
   return (

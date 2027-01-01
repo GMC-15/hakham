@@ -14,6 +14,7 @@ import {
   type LevelCardOptions,
 } from '../lib/levelCard'
 import { copyTextWithFallback, useBodyScrollLock, useEscapeKey } from '../lib/modalHooks'
+import { LEVEL_NAME_KEYS } from '../data/levels'
 
 interface PickerProps {
   bg: LevelCardBgKey
@@ -143,7 +144,7 @@ export function LevelShareModal({ data, onClose }: LevelShareModalProps) {
   }
 
   const handleCopy = async () => {
-    const text = `Nivel ${data.level.name} · ${data.totalPoints.toLocaleString('es-ES')} pts · Racha ${data.streak} días · hakham.vercel.app`
+    const text = `${t('status.level')} ${t(`levels.${LEVEL_NAME_KEYS[data.level.level - 1]}`)} · ${t('status.points', { count: data.totalPoints })} · ${t('status.streakShort', { count: data.streak })} · hakham.vercel.app`
     const ok = await copyTextWithFallback(text)
     if (ok) {
       setCopied(true)

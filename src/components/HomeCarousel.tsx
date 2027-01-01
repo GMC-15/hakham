@@ -4,8 +4,6 @@ import { createPortal } from 'react-dom'
 import {
   Bookmark,
   BookmarkCheck,
-  ChevronLeft,
-  ChevronRight,
   HeartHandshake,
   NotebookPen,
   Send,
@@ -185,7 +183,7 @@ function VerseSlide({ onOverlayChange }: { onOverlayChange: (open: boolean) => v
           className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#1A1513] px-3 text-sm font-bold text-white active:bg-stone-800 disabled:opacity-40"
         >
           <Share2 className="h-4 w-4" />
-          Compartir
+          {t('common.share')}
         </button>
       </div>
 
@@ -442,6 +440,17 @@ export function HomeCarousel({ onGuide, externalPaused = false }: HomeCarouselPr
     },
   ]
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') goTo(index - 1)
+      else if (e.key === 'ArrowRight') goTo(index + 1)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+    // Solo re-suscribe al cambiar la diapositiva actual.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index])
+
   return (
     <section
       role="region"
@@ -489,22 +498,29 @@ export function HomeCarousel({ onGuide, externalPaused = false }: HomeCarouselPr
           ))}
         </div>
 
+        {/* Zonas táctiles invisibles en los bordes (sin flechas visibles).
+            pointer-events solo en el borde: no bloquea botones internos,
+            que viven dentro del padding de cada tarjeta. */}
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 left-0 z-10 w-7"
+        />
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 right-0 z-10 w-7"
+        />
         <button
           type="button"
           onClick={() => goTo(index - 1)}
           aria-label={t('carousel.previous')}
-          className="absolute top-1/2 left-2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/25 text-white backdrop-blur active:bg-black/40"
-        >
-          <ChevronLeft className="h-5 w-5" />
-        </button>
+          className="absolute inset-y-0 left-0 z-20 w-7 bg-transparent opacity-0 focus-visible:opacity-100"
+        />
         <button
           type="button"
           onClick={() => goTo(index + 1)}
           aria-label={t('carousel.next')}
-          className="absolute top-1/2 right-2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/25 text-white backdrop-blur active:bg-black/40"
-        >
-          <ChevronRight className="h-5 w-5" />
-        </button>
+          className="absolute inset-y-0 right-0 z-20 w-7 bg-transparent opacity-0 focus-visible:opacity-100"
+        />
       </div>
 
       <div className="mt-2.5 flex justify-center gap-1.5">

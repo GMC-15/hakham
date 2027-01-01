@@ -55,7 +55,7 @@ export function LevelUpModal({ level, totalPoints, streak, onClose }: LevelUpMod
   }
 
   const handleCopy = async () => {
-    const text = `Nivel ${level.name} · ${totalPoints.toLocaleString('es-ES')} pts · Racha ${streak} días · hakham.vercel.app`
+    const text = `${t('status.level')} ${t(`levels.${LEVEL_NAME_KEYS[level.level - 1]}`)} · ${t('status.points', { count: totalPoints })} · ${t('status.streakShort', { count: streak })} · hakham.vercel.app`
     const ok = await copyTextWithFallback(text)
     if (ok) {
       setCopied(true)

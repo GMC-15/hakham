@@ -4,7 +4,11 @@ import { CheckCircle2, CloudOff, HeartHandshake, Send, Video } from 'lucide-reac
 import { hakhamDB } from '../db/hakhamDB'
 import { formatDateTime } from '../i18n/format'
 import { useLiveQuery } from '../hooks/useLiveQuery'
-import { queuePrayer, syncPrayerOutbox } from '../services/feedbackSync'
+import {
+  createClientRequestId,
+  postPrayer,
+  queuePrayer,
+} from '../services/feedbackSync'
 import {
   MEETING_UPDATED_EVENT,
   computeMeetingWindow,
@@ -97,31 +101,35 @@ export function PrayerSection() {
 
     setBusy(true)
     setStatus(null)
-    try {
-      const record = await queuePrayer({
-        name: name.trim() ? name.trim() : null,
-        requestText: trimmedText,
-      })
-      if (navigator.onLine) {
-        await syncPrayerOutbox({ notify: false, force: true })
-      }
-      const stillPending = await hakhamDB.prayerOutbox
-        .where('clientRequestId')
-        .equals(record.clientRequestId)
-        .first()
-      if (!stillPending) {
-        setName('')
-        setRequestText('')
-        setHoneypot('')
-        setStatus('sent')
-      } else {
-        setStatus('offline')
-      }
-    } catch {
-      setStatus('offline')
-    } finally {
-      setBusy(false)
+    const clientRequestId = createClientRequestId()
+    const draft = {
+      clientRequestId,
+      name: name.trim() ? name.trim() : null,
+      requestText: trimmedText,
+      status: 'pending' as const,
+      attempts: 0,
+      createdAt: Date.now(),
+      lastAttemptAt: null,
     }
+    // Envío inmediato al backend (sin depender de navigator.onLine).
+    const sentNow = await postPrayer(draft, 8000).catch(() => false)
+    // Siempre limpiar los campos: si el fetch falló, el registro queda en outbox.
+    setName('')
+    setRequestText('')
+    setHoneypot('')
+    if (sentNow) {
+      setStatus('sent')
+    } else {
+      setStatus('offline')
+      await queuePrayer(
+        {
+          name: draft.name,
+          requestText: draft.requestText,
+        },
+        clientRequestId,
+      ).catch(() => undefined)
+    }
+    setBusy(false)
   }
 
   return (

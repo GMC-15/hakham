@@ -94,7 +94,11 @@ export function drawChallengeCard(
   ctx.textBaseline = 'middle'
   ctx.fillStyle = accent
   ctx.font = `800 44px system-ui, -apple-system, "Segoe UI", sans-serif`
-  ctx.fillText(`CHALLENGE ${data.challengeId} / 26`, width / 2, kickerY)
+  ctx.fillText(
+    `${i18n.t('challenge.title').toUpperCase()} ${data.challengeId} / 26`,
+    width / 2,
+    kickerY,
+  )
 
   ctx.fillStyle = colors.text
   ctx.font = `900 ${story ? 84 : 76}px Merriweather, Georgia, serif`
@@ -103,7 +107,12 @@ export function drawChallengeCard(
   ctx.fillStyle = colors.muted
   ctx.font = `700 42px system-ui, -apple-system, "Segoe UI", sans-serif`
   ctx.fillText(
-    data.completed ? 'Completado' : `${data.completedSteps} / ${data.targetCount} pasos`,
+    data.completed
+      ? i18n.t('challenge.completedPoints').split(' ·')[0]
+      : i18n.t('challenge.steps', {
+          done: data.completedSteps,
+          total: data.targetCount,
+        }),
     width / 2,
     statusY,
   )
