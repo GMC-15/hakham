@@ -185,12 +185,6 @@ export function ActiveChallengeCard({ variant = 'card', onOverlayOpen }: ActiveC
                 t('challenge.steps', { done: completedSteps, total: challenge.targetCount })
               )}
             </span>
-            <span
-              aria-hidden
-              className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-[#EAD9B8] tabular-nums"
-            >
-              {completedSteps}/{challenge.targetCount}
-            </span>
             {challenge.share && (
               <button
                 type="button"
